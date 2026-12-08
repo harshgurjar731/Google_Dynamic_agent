@@ -1,0 +1,41 @@
+{
+  "_comment": "Run inputs for the workflow built from goal #1 in test_assets/README.md (invoice extraction with test_assets/process_documents/invoice_extraction_v2.json attached). Type the values into the workflow's run form; the field names the planner chose may differ slightly, so match them by meaning. 'clean' should reach the posting approval; 'exception' should stop at the AP clerk review (total over 10,000, PO total mismatch, partial receipt, changed bank account).",
+  "clean": {
+    "supplier_name": "Northwind Office Supplies Ltd",
+    "invoice_number": "NW-2026-0412",
+    "invoice_date": "2026-11-03",
+    "po_number": "PO-48213",
+    "currency": "EUR",
+    "net_amount": 1250.00,
+    "tax_amount": 262.50,
+    "total_amount": 1512.50,
+    "bank_account": "DE89 3704 0044 0532 0130 00",
+    "lines": [
+      {"description": "A4 copier paper, 80 g, box of 5 reams", "quantity": 50, "unit_price": 21.00, "amount": 1050.00},
+      {"description": "Toner cartridge TN-2420", "quantity": 4, "unit_price": 50.00, "amount": 200.00}
+    ],
+    "purchase_order": {"po_number": "PO-48213", "total_amount": 1512.50, "currency": "EUR"},
+    "goods_receipt": {"received": [{"description": "A4 copier paper, 80 g, box of 5 reams", "quantity": 50},
+                                   {"description": "Toner cartridge TN-2420", "quantity": 4}]},
+    "vendor_master_bank_account": "DE89 3704 0044 0532 0130 00"
+  },
+  "exception": {
+    "supplier_name": "Contoso Industrial Parts GmbH",
+    "invoice_number": "CIP-77310",
+    "invoice_date": "2026-11-05",
+    "po_number": "PO-48377",
+    "currency": "EUR",
+    "net_amount": 11800.00,
+    "tax_amount": 2242.00,
+    "total_amount": 14042.00,
+    "bank_account": "DE02 1203 0000 0000 2020 51",
+    "lines": [
+      {"description": "Hydraulic pump HP-300", "quantity": 4, "unit_price": 2450.00, "amount": 9800.00},
+      {"description": "Pump installation kit", "quantity": 4, "unit_price": 500.00, "amount": 2000.00}
+    ],
+    "purchase_order": {"po_number": "PO-48377", "total_amount": 13209.00, "currency": "EUR"},
+    "goods_receipt": {"received": [{"description": "Hydraulic pump HP-300", "quantity": 3},
+                                   {"description": "Pump installation kit", "quantity": 4}]},
+    "vendor_master_bank_account": "DE44 5001 0517 5407 3249 31"
+  }
+}

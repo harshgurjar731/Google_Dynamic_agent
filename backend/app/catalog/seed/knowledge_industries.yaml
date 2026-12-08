@@ -1,0 +1,132 @@
+# Knowledge entries for the sectors outside BFSI and healthcare (split from
+# knowledge.yaml only for size; the loader globs every *.yaml).
+# Entries are filed at the industry or domain level on purpose: retrieval inherits
+# downward. `as_of` is required on anything with a figure or a rule that changes.
+# NOTE: reconstructed from the replication description (not verbatim).
+entries:
+  - concept: domain.retail
+    kind: metric
+    title: Retail operating metrics
+    as_of: "2026-01"
+    tags: [conversion rate, basket size, sell through]
+    body: "Conversion rate (orders ÷ sessions), average order value, sell-through (units sold ÷ units received), stock turn, and return rate by category; online return rates typically run several times store rates."
+
+  - concept: domain.retail
+    kind: risk
+    title: Retail risks
+    tags: [stockout, overselling, promotion abuse]
+    body: "Overselling stock that is not there, promotion stacking and abuse, and refund fraud (returning used or different goods)."
+
+  - concept: domain.telecom
+    kind: metric
+    title: Telecom subscriber metrics
+    tags: [arpu, churn, nps]
+    body: "ARPU (average revenue per user), monthly churn rate, cost to acquire, and net promoter score; churn is measured per plan and per tenure band."
+
+  - concept: domain.telecom.subscriptions
+    kind: process
+    title: Plan change and retention
+    tags: [upgrade, cancellation, retention offer]
+    body: "Check contract end date and early-termination fees, eligibility for upgrades, and the retention offers the customer qualifies for before processing a cancellation."
+
+  - concept: domain.technology
+    kind: best_practice
+    title: Engineering change hygiene
+    tags: [change management, rollback, postmortem]
+    body: "Small reversible changes, a rollback plan for every deploy, and blameless postmortems with owners and dates for the actions."
+
+  - concept: domain.real_estate
+    kind: definition
+    title: Real-estate basics
+    tags: [lease, rent roll, occupancy]
+    body: "A rent roll lists units, tenants, rents and lease dates; occupancy is let units ÷ lettable units; a lease sets the term, rent, review dates and repair obligations."
+
+  - concept: domain.real_estate.property_management
+    kind: process
+    title: Maintenance requests
+    tags: [repair, work order, landlord obligations]
+    body: "Log the request → classify urgency (emergency, urgent, routine) → assign a contractor → confirm with the tenant → close with evidence. Emergencies such as gas, flooding or no heating need a same-day response."
+
+  - concept: domain.public_sector
+    kind: regulation
+    title: Public-sector duties
+    tags: [freedom of information, accessibility, equality duty]
+    body: "Decisions must be lawful, reasoned and recorded; services must be accessible; information requests have statutory deadlines; automated decisions affecting individuals need human review and an appeal route."
+
+  - concept: domain.public_sector.benefits
+    kind: process
+    title: Benefit claim assessment
+    tags: [eligibility, evidence, entitlement]
+    body: "Check identity → eligibility rules → evidence of circumstances → calculate entitlement → decision letter with reasons and appeal rights → schedule review of changes in circumstances."
+
+  - concept: domain.procurement
+    kind: process
+    title: Procure to pay
+    tags: [purchase order, three way match, supplier onboarding]
+    body: "Requisition → approval → purchase order → goods receipt → invoice → three-way match (PO, receipt, invoice) → payment. New suppliers need due diligence and bank-detail verification before the first payment."
+
+  - concept: domain.hr
+    kind: process
+    title: Hire to onboard
+    tags: [recruiting, right to work, onboarding]
+    body: "Requisition → advert → screening → interviews → offer → right-to-work and background checks → contract → day-one setup (accounts, equipment, induction). Keep candidate data only as long as policy allows."
+
+  - concept: domain.finance_ops
+    kind: process
+    title: Invoice processing
+    tags: [accounts payable, invoice approval, duplicate invoice]
+    body: "Capture the invoice → validate supplier, VAT/tax and totals → match to PO → route for approval by limit → schedule payment. Check for duplicates by supplier, number and amount."
+
+  - concept: domain.marketing
+    kind: metric
+    title: Marketing funnel metrics
+    tags: [ctr, cac, roas, conversion]
+    body: "Click-through rate, cost per acquisition, return on ad spend and funnel conversion by stage; compare against the same period and channel, not a global average."
+
+  - concept: domain.manufacturing
+    kind: metric
+    title: Plant performance metrics
+    tags: [oee, yield, scrap rate]
+    body: "OEE = availability × performance × quality; first-pass yield; scrap and rework rates; mean time between failures."
+
+  - concept: domain.manufacturing.quality
+    kind: process
+    title: Non-conformance handling
+    tags: [ncr, capa, root cause]
+    body: "Contain the suspect stock → raise a non-conformance report → root cause (5 whys, fishbone) → corrective and preventive action → verify effectiveness → close."
+
+  - concept: domain.logistics
+    kind: definition
+    title: Logistics terms
+    tags: [incoterms, bill of lading, proof of delivery]
+    body: "Incoterms set who pays and bears risk at each leg; a bill of lading is the carrier's receipt and title document; proof of delivery closes the shipment."
+
+  - concept: domain.logistics.last_mile
+    kind: risk
+    title: Last-mile delivery risks
+    tags: [failed delivery, parcel theft, address errors]
+    body: "Failed first attempts, parcel theft from doorsteps, and bad addresses; capture photo or signature proof and offer redelivery or pickup points."
+
+  - concept: domain.energy
+    kind: definition
+    title: Energy retail basics
+    tags: [tariff, standing charge, unit rate]
+    body: "A bill is usage × unit rate plus a daily standing charge; tariffs are fixed or variable; estimated reads are corrected when an actual read arrives."
+
+  - concept: domain.energy.metering
+    kind: process
+    title: Meter read validation
+    tags: [meter reading, estimated bill, smart meter]
+    body: "Validate a read against the previous read and the expected consumption band; flag reads lower than the previous one or far above the band for review before billing."
+
+  - concept: domain.travel
+    kind: definition
+    title: Travel booking terms
+    tags: [pnr, fare rules, overbooking]
+    body: "A PNR identifies a booking; fare rules decide change and refund fees; schedule changes by the carrier usually allow a free change or refund."
+
+  - concept: domain.education
+    kind: best_practice
+    title: Fair admissions and assessment
+    tags: [admissions criteria, academic integrity, accessibility]
+    body: "Publish criteria and apply them consistently, record the reasons for each decision, provide reasonable adjustments, and keep a human decision-maker for offers and academic-misconduct findings."

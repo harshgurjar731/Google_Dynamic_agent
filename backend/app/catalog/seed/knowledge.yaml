@@ -1,0 +1,128 @@
+# Compact industry knowledge for BFSI, healthcare and a few cross-functional domains.
+# File a fact at the most general level it is true at: retrieval walks the domain
+# hierarchy both ways, so a rule for all lending goes on domain.lending.
+# Bodies are deliberately short; they are injected into prompts on every agent turn
+# that touches them. Tags are extra match terms, written as the words people type.
+# kind: definition | regulation | process | metric | risk | best_practice | glossary
+# NOTE: reconstructed from the replication description (not verbatim).
+entries:
+  - concept: domain.bfsi
+    kind: regulation
+    title: Core financial-services regulatory themes
+    tags: [regulation, consumer duty, aml, data protection]
+    body: |
+      - **Treat customers fairly:** decisions must be explainable and outcomes monitored for vulnerable customers.
+      - **Anti-money laundering:** identify customers (KYC), screen sanctions and PEP lists, report suspicious activity; never tip off the subject.
+      - **Data protection:** use personal data only for the stated purpose; keep it minimal and auditable.
+      - **Record keeping:** keep the evidence behind every decision and communication for the regulator's retention period.
+
+  - concept: domain.bfsi
+    kind: risk
+    title: Common failure modes in financial decisioning
+    tags: [model risk, bias, decision errors]
+    body: |
+      - Deciding on stale or unverified data (income, identity, bureau data older than the policy allows).
+      - Proxy discrimination: postcode, age or name standing in for protected characteristics.
+      - Silent policy drift: thresholds hard-coded in prompts instead of read from the current policy.
+      - Unexplained declines: a decision without reasons the customer can be given.
+
+  - concept: domain.lending
+    kind: process
+    title: Credit decisioning pipeline
+    tags: [loan application, underwriting, affordability]
+    body: |
+      1. **Capture** the application and consent.
+      2. **Verify** identity (KYC) and fraud checks.
+      3. **Bureau** pull: credit history, existing debt.
+      4. **Affordability:** income minus committed and essential spend, stressed for rate rises.
+      5. **Policy rules** (hard declines) then **score** (risk grade).
+      6. **Decision:** approve, refer to an underwriter, or decline with reasons.
+      7. **Offer** terms, record the rationale, disburse after acceptance.
+
+  - concept: domain.lending
+    kind: metric
+    title: Core lending metrics
+    tags: [dti, ltv, approval rate, default rate]
+    body: |
+      - **Debt-to-income (DTI):** monthly debt payments ÷ gross monthly income.
+      - **Loan-to-value (LTV):** loan amount ÷ asset value (secured lending).
+      - **Approval rate** and **referral rate** per channel.
+      - **Default / arrears rate** by vintage (month of origination).
+
+  - concept: domain.lending.mortgage
+    kind: definition
+    title: Mortgage essentials
+    tags: [mortgage, home loan, ltv]
+    body: A loan secured on a residential property. Key terms are the LTV band, the rate type (fixed, variable, tracker), the term, early-repayment charges and the stress-tested affordability at a higher rate.
+
+  - concept: domain.lending.vehicle_finance
+    kind: definition
+    title: Vehicle finance products
+    tags: [hire purchase, pcp, lease]
+    body: "Hire purchase (ownership after the last payment), personal contract purchase (lower payments, optional balloon to own) and leasing (no ownership). The vehicle is the security; its depreciation drives the balloon and the residual-value risk."
+
+  - concept: domain.insurance
+    kind: process
+    title: Insurance policy lifecycle
+    tags: [quote, bind, renewal, claim]
+    body: "Quote → underwrite → bind (issue the policy) → mid-term changes → renewal or lapse. Claims can arise at any point in cover; every stage must keep the disclosures and the customer's answers that priced the risk."
+
+  - concept: domain.insurance.underwriting
+    kind: definition
+    title: Underwriting
+    tags: [risk assessment, premium, exclusions]
+    body: Assessing a risk to decide whether to offer cover and on what terms (premium, excess, exclusions, limits). Material non-disclosure discovered later can void cover, so underwriting records which questions were asked and answered.
+
+  - concept: domain.insurance.claims
+    kind: risk
+    title: Claims risks
+    tags: [claims fraud, leakage, fnol]
+    body: |
+      - **Fraud:** inflated or staged claims; look for late notification, inconsistent accounts, recent policy changes.
+      - **Leakage:** paying more than owed because coverage, excess or limits were not checked.
+      - **Delay:** slow first contact drives complaints; acknowledge quickly and set expectations.
+
+  - concept: domain.healthcare
+    kind: regulation
+    title: Health data regulation
+    tags: [hipaa, phi, gdpr health data, consent]
+    body: Patient health information is special-category data (HIPAA PHI in the US, GDPR Article 9 in the EU). Use the minimum necessary, keep an access log, and never send it to a service without a data-processing agreement. Clinical decisions stay with a licensed clinician.
+
+  - concept: domain.healthcare.clinical
+    kind: process
+    title: Clinical documentation flow
+    tags: [soap note, triage, clinical notes]
+    body: "Triage (urgency) → history and examination → assessment and plan, documented as a SOAP note (Subjective, Objective, Assessment, Plan). Drafts produced by software are suggestions that a clinician must review and sign."
+
+  - concept: domain.technology.security
+    kind: risk
+    title: Security operations risks
+    tags: [incident response, phishing, credential leak]
+    body: |
+      - Credential leaks in code, logs and tickets; scan and rotate.
+      - Phishing and business e-mail compromise; verify payment-detail changes out of band.
+      - Alert fatigue: triage by asset criticality and exploitability, not by count.
+
+  - concept: domain.retail.order_management
+    kind: process
+    title: Order to delivery
+    tags: [order status, fulfilment, backorder]
+    body: "Order placed → payment authorised → allocated to stock → picked and packed → shipped (tracking number) → delivered. Exceptions: out of stock (backorder or split), payment failure, address issue; tell the customer at each exception."
+
+  - concept: domain.legal.contracts
+    kind: process
+    title: Contract review
+    tags: [contract review, nda, redline]
+    body: "Identify the parties, term and governing law; check liability caps, indemnities, termination, confidentiality, data protection and IP clauses against the playbook; mark deviations as acceptable, negotiable or unacceptable, and escalate the last to counsel."
+
+  - concept: domain.customer_support
+    kind: best_practice
+    title: Support answers that resolve
+    tags: [customer support, tone, escalation]
+    body: Answer the actual question first, in plain language. Confirm identity before account-specific details. Offer the next step and a time frame. Escalate to a person on complaints, vulnerability signals or anything involving money moving.
+
+  - concept: domain.compliance
+    kind: best_practice
+    title: Evidence-first compliance
+    tags: [audit trail, controls, evidence]
+    body: Every control needs evidence that it ran (who, what, when, outcome). Record the policy version a decision was made under. Prefer preventive controls to detective ones, and test controls periodically.

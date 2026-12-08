@@ -1,0 +1,132 @@
+# Base controlled vocabulary: the five schemes and the tier, capability and
+# data-class concepts. Domain concepts live in industries.yaml (the single owner of
+# the domain scheme); process concepts are defined on the Processes page.
+# The vocabulary is deliberately small and grown from real annotation gaps.
+# Concept ids are dotted paths, globally unique; `parent` must be in the same scheme.
+# Tier concepts mirror AgentTier in catalog/vocab.py.
+# NOTE: reconstructed from the replication description (not verbatim).
+schemes:
+  - id: agent_tier
+    label: Agent tier
+    description: How broadly an agent is reused; drives the planner's reuse policy.
+  - id: domain
+    label: Domain
+    description: Industry, domain and subdomain; the primary axis the planner narrows on.
+  - id: capability
+    label: Capability
+    description: What an agent requires and what tools and connectors provide.
+  - id: data_class
+    label: Data class
+    description: The sensitivity of data; governs what may reach a third-party connector.
+  - id: process
+    label: Process
+    description: Business processes; concepts are defined on the Processes page.
+
+concepts:
+  # ---------------------------------------------------------------- agent tiers
+  - id: agent_tier.foundation
+    scheme: agent_tier
+    parent: null
+    label: Foundation
+    definition: Always reused. Cross-cutting agents such as guardrails, moderation and safety screens.
+    synonyms: [guardrail, moderation, safety]
+  - id: agent_tier.domain
+    scheme: agent_tier
+    parent: null
+    label: Domain
+    definition: Reused within a domain. Knows the domain's vocabulary, rules and data.
+    synonyms: [domain expert, specialist]
+  - id: agent_tier.use_case
+    scheme: agent_tier
+    parent: null
+    label: Use case
+    definition: Built for one workflow. Reused only when the use case matches.
+    synonyms: [use case, task specific, bespoke]
+
+  # ---------------------------------------------------------------- capabilities
+  - id: capability.reasoning
+    scheme: capability
+    parent: null
+    label: Reasoning
+    definition: Judgement over information to reach a conclusion.
+    synonyms: [reasoning, analysis, decide]
+  - id: capability.reasoning.assessment
+    scheme: capability
+    parent: capability.reasoning
+    label: Assessment
+    definition: Evaluating a case against criteria and producing a decision or score.
+    synonyms: [assess, evaluate, score, decision]
+  - id: capability.reasoning.extraction
+    scheme: capability
+    parent: capability.reasoning
+    label: Extraction
+    definition: Pulling structured fields out of unstructured text or documents.
+    synonyms: [extract, parse, fields]
+  - id: capability.reasoning.summarisation
+    scheme: capability
+    parent: capability.reasoning
+    label: Summarisation
+    definition: Condensing long content into a shorter faithful account.
+    synonyms: [summarise, summarize, summary, digest]
+  - id: capability.governance
+    scheme: capability
+    parent: null
+    label: Governance
+    definition: Screening, moderation and review that keep inputs and outputs within policy.
+    synonyms: [moderation, guardrail, review]
+  - id: capability.retrieval
+    scheme: capability
+    parent: null
+    label: Retrieval
+    definition: Finding relevant information in libraries, indexes or the web.
+    synonyms: [rag, search, lookup]
+  - id: capability.integration
+    scheme: capability
+    parent: null
+    label: Integration
+    definition: Reading from or writing to an external system.
+    synonyms: [integration, api, connector]
+  - id: capability.integration.read
+    scheme: capability
+    parent: capability.integration
+    label: Read
+    definition: Reading data from an external system without changing it.
+    synonyms: [fetch, read, get]
+  - id: capability.integration.write
+    scheme: capability
+    parent: capability.integration
+    label: Write
+    definition: Changing data in an external system; the steps worth gating behind confirmation.
+    synonyms: [write, update, create, send]
+  - id: capability.computation
+    scheme: capability
+    parent: null
+    label: Computation
+    definition: Deterministic calculation or transformation of data.
+    synonyms: [calculation, code interpreter, transform]
+
+  # ---------------------------------------------------------------- data classes
+  - id: data_class.public
+    scheme: data_class
+    parent: null
+    label: Public
+    definition: Information that may be shared freely.
+    synonyms: [public, open]
+  - id: data_class.internal
+    scheme: data_class
+    parent: null
+    label: Internal
+    definition: Business information meant for the organisation only.
+    synonyms: [internal, confidential]
+  - id: data_class.financial
+    scheme: data_class
+    parent: null
+    label: Financial
+    definition: Account, transaction, income or payment information.
+    synonyms: [financial, bank account, transaction, salary]
+  - id: data_class.pii
+    scheme: data_class
+    parent: null
+    label: Personal data
+    definition: Must not reach a third-party connector. Information that identifies a person.
+    synonyms: [personal, gdpr, sensitive]

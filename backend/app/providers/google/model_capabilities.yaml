@@ -1,0 +1,161 @@
+# Capability, context-length, thinking and lifecycle table for the Google models the
+# app uses (the Vertex list API does not report all of this). Operator-edited.
+#
+# thinking:  budget -> ThinkingConfig.thinking_budget (Gemini 2.5)
+#            level  -> ThinkingConfig.thinking_level  (Gemini 3.x / 4; never sent with a budget)
+#            none   -> no thinking config at all
+# levels:    the thinking levels the model accepts, lowest first; reasoning_effort maps
+#            none->lowest, low->low, medium->medium, high->high (nearest accepted level).
+# Verify every value against Google's model pages at build time; dates change.
+# Build 2026-12-02: the 3.x/4 entries record context sizes and accepted thinking
+# levels as ASSUMPTIONS (no live project at build time); confirm on the VM with
+# `scripts/verify_google_setup.py --models` and adjust here.
+models:
+  gemini-4-argon:
+    label: Gemini 4 Argon
+    tier: large
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [low, medium, high]
+    thinking_min: low
+    released: "2026-10-13"
+    deprecation: null
+    replacement: null
+    aliases: [large, reasoning, default-large-latest]
+
+  gemini-3.8-flash:
+    label: Gemini 3.8 Flash
+    tier: medium
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [minimal, low, medium, high]
+    thinking_min: minimal
+    released: "2026-09-02"
+    deprecation: null
+    replacement: null
+    aliases: [medium, default-medium-latest]
+
+  gemini-3.5-flash-lite:
+    label: Gemini 3.5 Flash-Lite
+    tier: small
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [minimal, low, medium, high]
+    thinking_min: minimal
+    default_thinking: minimal
+    released: "2026-07-21"
+    deprecation: null
+    replacement: null
+    aliases: [small, default-small-latest]
+
+  gemini-3.1-flash-image:
+    label: Gemini 3.1 Flash Image
+    context: 65536
+    vision: true
+    image_generation: true
+    function_calling: false
+    json_schema: false
+    reasoning: false
+    thinking: none
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  gemini-embedding-001:
+    label: Gemini Embedding 001
+    embedding: true
+    input_tokens: 2048
+    dimensions: [128, 256, 512, 768, 1024, 1536, 3072]
+    thinking: none
+    deprecation: "2028-05-20"
+    replacement: null
+    aliases: []
+
+  # ------------------------------------------------------------------ retired (kept so old
+  # agent records and settings show a clear "retired" state and their replacement)
+  gemini-2.5-pro:
+    label: Gemini 2.5 Pro
+    context: 1048576
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: budget
+    thinking_min: 128
+    thinking_max: 32768
+    deprecation: "2026-10-20"
+    replacement: gemini-4-argon
+    aliases: []
+
+  gemini-2.5-flash:
+    label: Gemini 2.5 Flash
+    context: 1048576
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: budget
+    thinking_min: 0
+    thinking_max: 24576
+    deprecation: "2026-10-20"
+    replacement: gemini-3.8-flash
+    aliases: []
+
+  gemini-2.5-flash-lite:
+    label: Gemini 2.5 Flash-Lite
+    context: 1048576
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: budget
+    thinking_min: 0
+    thinking_max: 24576
+    default_thinking: 0
+    deprecation: "2026-10-20"
+    replacement: gemini-3.5-flash-lite
+    aliases: []
+
+  text-embedding-005:
+    label: Text Embedding 005
+    embedding: true
+    input_tokens: 2048
+    thinking: none
+    deprecation: "2027-04-01"
+    replacement: gemini-embedding-001
+    aliases: []
+
+  imagen-4.0-generate-001:
+    label: Imagen 4
+    image_generation: true
+    thinking: none
+    deprecation: "2026-06-30"
+    replacement: gemini-3.1-flash-image
+    aliases: []

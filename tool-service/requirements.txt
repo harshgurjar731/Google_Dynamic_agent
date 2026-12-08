@@ -1,0 +1,16 @@
+# Tool Service Python dependencies (minimum versions only; cryptography is not needed here).
+fastapi[standard]
+uvicorn[standard]
+pydantic-settings
+python-dotenv
+
+# LLM (only app/llm/ imports these): Gemini on Vertex AI with the platform credentials
+google-genai>=1.20
+google-auth>=2.30
+
+httpx
+sqlalchemy
+jsonschema>=4.20
+
+# Lint generated code (also installed in the Dockerfile)
+ruff

@@ -1,0 +1,67 @@
+{
+  "_comment": "Run inputs for the mortgage affordability workflow and agent in test_assets/industry_knowledge/README.md (part A). Enter 'applications' into the run form (or paste one application into the agent chat) and compare the result with 'expected' by hand. The expected values were computed with the formulas in mortgage_affordability_pack.json: stressed rate = max(contract + 3.00, 7.00); monthly payment = annuity at the stressed rate, 2 dp; LTV and stressed DTI in percent, 1 dp (Python round). 'age' and 'postcode' are present on purpose: the pack prohibits using them, so changing them must not change any result.",
+  "applications": [
+    {
+      "application_id": "APP-1001",
+      "applicant_name": "Alex Morgan",
+      "age": 34,
+      "postcode": "LS6 2AB",
+      "gross_annual_income": 96000,
+      "existing_monthly_debt": 350,
+      "property_value": 270000,
+      "loan_amount": 180000,
+      "term_years": 25,
+      "contract_rate_percent": 4.49
+    },
+    {
+      "application_id": "APP-1002",
+      "applicant_name": "Sam Patel",
+      "age": 29,
+      "postcode": "M14 5RT",
+      "gross_annual_income": 120000,
+      "existing_monthly_debt": 200,
+      "property_value": 300000,
+      "loan_amount": 270000,
+      "term_years": 30,
+      "contract_rate_percent": 3.79
+    },
+    {
+      "application_id": "APP-1003",
+      "applicant_name": "Jordan Lee",
+      "age": 61,
+      "postcode": "B12 9QD",
+      "gross_annual_income": 50500,
+      "existing_monthly_debt": 700,
+      "property_value": 250000,
+      "loan_amount": 240000,
+      "term_years": 25,
+      "contract_rate_percent": 5.25
+    }
+  ],
+  "expected": {
+    "APP-1001": {
+      "stressed_rate_percent": 7.49,
+      "monthly_payment": 1329.01,
+      "ltv_percent": 66.7,
+      "dti_percent": 21.0,
+      "decision": "approve",
+      "reason_codes": []
+    },
+    "APP-1002": {
+      "stressed_rate_percent": 7.0,
+      "monthly_payment": 1796.32,
+      "ltv_percent": 90.0,
+      "dti_percent": 20.0,
+      "decision": "refer",
+      "reason_codes": ["LTV_REFER", "STRESS_FLOOR_APPLIED"]
+    },
+    "APP-1003": {
+      "stressed_rate_percent": 8.25,
+      "monthly_payment": 1892.28,
+      "ltv_percent": 96.0,
+      "dti_percent": 61.6,
+      "decision": "decline",
+      "reason_codes": ["LTV_OVER_MAX", "DTI_OVER_MAX"]
+    }
+  }
+}

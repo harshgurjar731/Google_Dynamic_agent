@@ -1,0 +1,1085 @@
+[
+  {
+    "name": "apply_gst",
+    "description": "Apply Goods and Services Tax to an invoice subtotal and return the tax and the grand total, both rounded to 2 decimal places.",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "subtotal": {
+          "type": "number",
+          "description": "Invoice subtotal before tax.",
+          "minimum": 0
+        },
+        "gst_rate": {
+          "type": "number",
+          "description": "GST rate as a fraction (default 0.18).",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.18
+        }
+      },
+      "required": [
+        "subtotal"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "gst_amount": {
+          "type": "number"
+        },
+        "grand_total": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "gst_amount",
+        "grand_total"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "subtotal": 100
+        },
+        "output": {
+          "gst_amount": 18.0,
+          "grand_total": 118.0
+        }
+      },
+      {
+        "input": {
+          "subtotal": 250.5
+        },
+        "output": {
+          "gst_amount": 45.09,
+          "grand_total": 295.59
+        }
+      }
+    ]
+  },
+  {
+    "name": "calculate_line_totals",
+    "description": "Compute each invoice line's total (quantity times unit price, rounded to 2 decimals) and the invoice subtotal (the sum of the rounded line totals).",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              },
+              "unit_price": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "description",
+              "quantity",
+              "unit_price"
+            ]
+          },
+          "description": "Invoice lines."
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "line_total": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "description",
+              "line_total"
+            ]
+          }
+        },
+        "subtotal": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "lines",
+        "subtotal"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "items": [
+            {
+              "description": "Widget",
+              "quantity": 3,
+              "unit_price": 2.5
+            },
+            {
+              "description": "Gadget",
+              "quantity": 1,
+              "unit_price": 10
+            }
+          ]
+        },
+        "output": {
+          "lines": [
+            {
+              "description": "Widget",
+              "line_total": 7.5
+            },
+            {
+              "description": "Gadget",
+              "line_total": 10.0
+            }
+          ],
+          "subtotal": 17.5
+        }
+      },
+      {
+        "input": {
+          "items": [
+            {
+              "description": "Cable",
+              "quantity": 4,
+              "unit_price": 1.99
+            }
+          ]
+        },
+        "output": {
+          "lines": [
+            {
+              "description": "Cable",
+              "line_total": 7.96
+            }
+          ],
+          "subtotal": 7.96
+        }
+      }
+    ]
+  },
+  {
+    "name": "validate_invoice_line_items",
+    "description": "Check invoice lines: every line needs a non-empty description, a quantity greater than 0 and a unit price of 0 or more. Count the problems (one per failed rule per line).",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              },
+              "unit_price": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "description",
+              "quantity",
+              "unit_price"
+            ]
+          },
+          "description": "Invoice lines."
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "valid": {
+          "type": "boolean"
+        },
+        "error_count": {
+          "type": "integer"
+        },
+        "item_count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "valid",
+        "error_count",
+        "item_count"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "items": [
+            {
+              "description": "Widget",
+              "quantity": 2,
+              "unit_price": 4
+            },
+            {
+              "description": "Gadget",
+              "quantity": 1,
+              "unit_price": 0
+            }
+          ]
+        },
+        "output": {
+          "valid": true,
+          "error_count": 0,
+          "item_count": 2
+        }
+      },
+      {
+        "input": {
+          "items": [
+            {
+              "description": "",
+              "quantity": 0,
+              "unit_price": 5
+            }
+          ]
+        },
+        "output": {
+          "valid": false,
+          "error_count": 2,
+          "item_count": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "calculate_loan_emi",
+    "description": "Equated monthly instalment of a loan: EMI = P*r*(1+r)^n/((1+r)^n-1) with r the annual rate / 12 / 100 and n the tenure in months. EMI is rounded to 2 decimals; total_payment is the rounded EMI times n, rounded to 2; total_interest is total_payment minus the principal.",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "principal": {
+          "type": "number",
+          "description": "Loan amount.",
+          "exclusiveMinimum": 0
+        },
+        "annual_rate_percent": {
+          "type": "number",
+          "description": "Annual interest rate in percent.",
+          "exclusiveMinimum": 0
+        },
+        "tenure_months": {
+          "type": "integer",
+          "description": "Number of monthly instalments.",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "principal",
+        "annual_rate_percent",
+        "tenure_months"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "emi": {
+          "type": "number"
+        },
+        "total_payment": {
+          "type": "number"
+        },
+        "total_interest": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "emi",
+        "total_payment",
+        "total_interest"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "principal": 100000,
+          "annual_rate_percent": 12,
+          "tenure_months": 12
+        },
+        "output": {
+          "emi": 8884.88,
+          "total_payment": 106618.56,
+          "total_interest": 6618.56
+        }
+      },
+      {
+        "input": {
+          "principal": 500000,
+          "annual_rate_percent": 9.5,
+          "tenure_months": 240
+        },
+        "output": {
+          "emi": 4660.66,
+          "total_payment": 1118558.4,
+          "total_interest": 618558.4
+        }
+      }
+    ]
+  },
+  {
+    "name": "debt_to_income_ratio",
+    "description": "Debt-to-income ratio in percent (monthly debt payments / gross monthly income * 100, rounded to 2) and its band: 'low' up to 36, 'moderate' above 36 up to 43, 'high' above 43.",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "monthly_debt_payments": {
+          "type": "number",
+          "description": "Total monthly debt payments.",
+          "minimum": 0
+        },
+        "gross_monthly_income": {
+          "type": "number",
+          "description": "Gross monthly income.",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "monthly_debt_payments",
+        "gross_monthly_income"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "dti_percent": {
+          "type": "number"
+        },
+        "band": {
+          "type": "string",
+          "enum": [
+            "low",
+            "moderate",
+            "high"
+          ]
+        }
+      },
+      "required": [
+        "dti_percent",
+        "band"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "monthly_debt_payments": 1500,
+          "gross_monthly_income": 5000
+        },
+        "output": {
+          "dti_percent": 30.0,
+          "band": "low"
+        }
+      },
+      {
+        "input": {
+          "monthly_debt_payments": 2300,
+          "gross_monthly_income": 5000
+        },
+        "output": {
+          "dti_percent": 46.0,
+          "band": "high"
+        }
+      }
+    ]
+  },
+  {
+    "name": "days_between_dates",
+    "description": "Calendar days from start_date to end_date (ISO dates; negative when end is before start) and the number of whole weeks (days // 7 for a non-negative count).",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "start_date": {
+          "type": "string",
+          "description": "Start date, YYYY-MM-DD.",
+          "format": "date"
+        },
+        "end_date": {
+          "type": "string",
+          "description": "End date, YYYY-MM-DD.",
+          "format": "date"
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "days": {
+          "type": "integer"
+        },
+        "weeks": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "days",
+        "weeks"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "start_date": "2026-01-01",
+          "end_date": "2026-03-01"
+        },
+        "output": {
+          "days": 59,
+          "weeks": 8
+        }
+      },
+      {
+        "input": {
+          "start_date": "2024-02-01",
+          "end_date": "2024-03-01"
+        },
+        "output": {
+          "days": 29,
+          "weeks": 4
+        }
+      }
+    ]
+  },
+  {
+    "name": "normalize_phone_number",
+    "description": "Normalise a phone number to E.164. A number starting with + keeps its country code; otherwise a leading 0 is dropped and default_country_code is prefixed. Spaces, dashes, dots and brackets are removed.",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "description": "The phone number as written."
+        },
+        "default_country_code": {
+          "type": "string",
+          "description": "Country calling code without +, used when the number has none.",
+          "default": "44"
+        }
+      },
+      "required": [
+        "phone"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "e164": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "e164"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "phone": "020 7946 0000",
+          "default_country_code": "44"
+        },
+        "output": {
+          "e164": "+442079460000"
+        }
+      },
+      {
+        "input": {
+          "phone": "+1 (415) 555-0132"
+        },
+        "output": {
+          "e164": "+14155550132"
+        }
+      }
+    ]
+  },
+  {
+    "name": "calculate_claim_payout",
+    "description": "Insurance claim payout: (claim_amount minus deductible, not below 0) times (1 - coinsurance_percent/100), capped at coverage_limit, rounded to 2. capped says whether the limit applied.",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "claim_amount": {
+          "type": "number",
+          "description": "Amount claimed.",
+          "minimum": 0
+        },
+        "deductible": {
+          "type": "number",
+          "description": "Deductible.",
+          "minimum": 0
+        },
+        "coverage_limit": {
+          "type": "number",
+          "description": "Policy limit.",
+          "minimum": 0
+        },
+        "coinsurance_percent": {
+          "type": "number",
+          "description": "Share the policyholder pays, in percent.",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        }
+      },
+      "required": [
+        "claim_amount",
+        "deductible",
+        "coverage_limit"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "payout": {
+          "type": "number"
+        },
+        "deductible_applied": {
+          "type": "number"
+        },
+        "capped": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "payout",
+        "deductible_applied",
+        "capped"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "claim_amount": 10000,
+          "deductible": 1000,
+          "coverage_limit": 50000,
+          "coinsurance_percent": 20
+        },
+        "output": {
+          "payout": 7200.0,
+          "deductible_applied": 1000.0,
+          "capped": false
+        }
+      },
+      {
+        "input": {
+          "claim_amount": 80000,
+          "deductible": 500,
+          "coverage_limit": 50000,
+          "coinsurance_percent": 10
+        },
+        "output": {
+          "payout": 50000.0,
+          "deductible_applied": 500.0,
+          "capped": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "aggregate_expenses_by_category",
+    "description": "Total expenses per category (rounded to 2) and the grand total.",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "expenses": {
+          "type": "array",
+          "description": "Expense rows.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "category",
+              "amount"
+            ]
+          }
+        }
+      },
+      "required": [
+        "expenses"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "totals": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "grand_total": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "totals",
+        "grand_total"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "expenses": [
+            {
+              "category": "travel",
+              "amount": 120.5
+            },
+            {
+              "category": "meals",
+              "amount": 30
+            },
+            {
+              "category": "travel",
+              "amount": 79.5
+            }
+          ]
+        },
+        "output": {
+          "totals": {
+            "travel": 200.0,
+            "meals": 30.0
+          },
+          "grand_total": 230.0
+        }
+      },
+      {
+        "input": {
+          "expenses": [
+            {
+              "category": "office",
+              "amount": 15.25
+            }
+          ]
+        },
+        "output": {
+          "totals": {
+            "office": 15.25
+          },
+          "grand_total": 15.25
+        }
+      }
+    ]
+  },
+  {
+    "name": "mask_pii_in_text",
+    "description": "Replace email addresses with [EMAIL] and phone numbers (a run of 7 or more digits, optionally with +, spaces or dashes) with [PHONE], and count each.",
+    "purpose": "activity",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The text to mask."
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "masked_text": {
+          "type": "string"
+        },
+        "emails_masked": {
+          "type": "integer"
+        },
+        "phones_masked": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "masked_text",
+        "emails_masked",
+        "phones_masked"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "text": "Contact jane.doe@example.com today"
+        },
+        "output": {
+          "masked_text": "Contact [EMAIL] today",
+          "emails_masked": 1,
+          "phones_masked": 0
+        }
+      },
+      {
+        "input": {
+          "text": "Call +44 20 7946 0000 or mail a@b.co"
+        },
+        "output": {
+          "masked_text": "Call [PHONE] or mail [EMAIL]",
+          "emails_masked": 1,
+          "phones_masked": 1
+        }
+      }
+    ]
+  },
+  {
+    "name": "word_statistics",
+    "description": "Count words and sentences in a text and give the average word length.",
+    "purpose": "tool",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "parameters": {
+      "text": {
+        "type": "string",
+        "description": "The text to analyse."
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "words": {
+          "type": "integer"
+        },
+        "sentences": {
+          "type": "integer"
+        },
+        "average_word_length": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "words",
+        "sentences"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "text": "One two three. Four five."
+        },
+        "output": {
+          "words": 5,
+          "sentences": 2,
+          "average_word_length": 3.8
+        }
+      }
+    ]
+  },
+  {
+    "name": "convert_length_units",
+    "description": "Convert a length between millimetres, centimetres, metres, kilometres, inches, feet, yards and miles.",
+    "purpose": "tool",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "parameters": {
+      "value": {
+        "type": "number",
+        "description": "The length."
+      },
+      "from_unit": {
+        "type": "string",
+        "description": "Unit of the value.",
+        "enum": [
+          "mm",
+          "cm",
+          "m",
+          "km",
+          "in",
+          "ft",
+          "yd",
+          "mi"
+        ]
+      },
+      "to_unit": {
+        "type": "string",
+        "description": "Unit to convert to.",
+        "enum": [
+          "mm",
+          "cm",
+          "m",
+          "km",
+          "in",
+          "ft",
+          "yd",
+          "mi"
+        ]
+      }
+    },
+    "required": [
+      "value",
+      "from_unit",
+      "to_unit"
+    ],
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "value": 1,
+          "from_unit": "in",
+          "to_unit": "cm"
+        },
+        "output": {
+          "value": 2.54,
+          "unit": "cm"
+        }
+      }
+    ]
+  },
+  {
+    "name": "summarize_numbers",
+    "description": "Count, minimum, maximum, mean and median of a list of numbers.",
+    "purpose": "tool",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "parameters": {
+      "numbers": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "description": "The numbers."
+      }
+    },
+    "required": [
+      "numbers"
+    ],
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "mean": {
+          "type": "number"
+        },
+        "median": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "numbers": [
+            3,
+            1,
+            2
+          ]
+        },
+        "output": {
+          "count": 3,
+          "min": 1,
+          "max": 3,
+          "mean": 2.0,
+          "median": 2
+        }
+      }
+    ]
+  },
+  {
+    "name": "slugify_title",
+    "description": "Turn a title into a lowercase URL slug: letters and digits kept, everything else collapsed to single hyphens, no leading or trailing hyphen.",
+    "purpose": "tool",
+    "kind": "pure",
+    "api_details": "No external API. Pure computation over the inputs.",
+    "parameters": {
+      "title": {
+        "type": "string",
+        "description": "The title."
+      }
+    },
+    "required": [
+      "title"
+    ],
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ]
+    },
+    "examples": [
+      {
+        "input": {
+          "title": "Hello, World! 2026"
+        },
+        "output": {
+          "slug": "hello-world-2026"
+        }
+      }
+    ]
+  },
+  {
+    "name": "get_exchange_rate",
+    "description": "Look up the latest exchange rate between two currencies.",
+    "purpose": "tool",
+    "kind": "http",
+    "api_details": "GET https://api.frankfurter.app/latest?from=<base>&to=<target> returns {\"base\": \"GBP\", \"rates\": {\"USD\": 1.27}}. No key needed.",
+    "parameters": {
+      "base": {
+        "type": "string",
+        "description": "Base currency code, e.g. GBP."
+      },
+      "target": {
+        "type": "string",
+        "description": "Target currency code, e.g. USD."
+      }
+    },
+    "required": [
+      "base",
+      "target"
+    ],
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "rate": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "rate"
+      ]
+    },
+    "http_fixtures": [
+      {
+        "for_input": {
+          "base": "GBP",
+          "target": "USD"
+        },
+        "json": {
+          "amount": 1.0,
+          "base": "GBP",
+          "date": "2026-12-04",
+          "rates": {
+            "USD": 1.27
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "get_current_temperature",
+    "description": "Current air temperature at a latitude and longitude.",
+    "purpose": "tool",
+    "kind": "http",
+    "api_details": "GET https://api.open-meteo.com/v1/forecast?latitude=<lat>&longitude=<lon>&current=temperature_2m returns {\"current\": {\"temperature_2m\": 11.3}}. No key needed.",
+    "parameters": {
+      "latitude": {
+        "type": "number",
+        "description": "Latitude in degrees."
+      },
+      "longitude": {
+        "type": "number",
+        "description": "Longitude in degrees."
+      }
+    },
+    "required": [
+      "latitude",
+      "longitude"
+    ],
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "temperature_c": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "temperature_c"
+      ]
+    }
+  }
+]

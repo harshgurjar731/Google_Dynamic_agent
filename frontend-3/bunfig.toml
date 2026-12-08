@@ -1,0 +1,11 @@
+[install]
+saveTextLockfile = true
+# Supply-chain guard: skip package versions published less than a day ago.
+minimumReleaseAge = 86400
+# Confirm with the user before adding any package here.
+minimumReleaseAgeExcludes = [
+  "@lovable.dev/vite-tanstack-config",
+  "@lovable.dev/mcp-js",
+  "@lovable.dev/email-js",
+  "@lovable.dev/webhooks-js",
+]

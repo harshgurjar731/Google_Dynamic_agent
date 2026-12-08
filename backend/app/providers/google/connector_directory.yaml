@@ -1,0 +1,17 @@
+# Curated "directory" connectors shown on the Connectors page with the directory
+# badge. Google Cloud has no connector catalogue, so the platform keeps its own.
+# Read at start-up; invalid YAML is logged and the directory is treated as empty.
+# Directory connectors cannot be deleted from the UI.
+#
+# Example entry:
+#   - name: github
+#     title: GitHub
+#     description: Issues, pull requests and repositories.
+#     server: https://api.githubcopilot.com/mcp/
+#     icon_url: https://github.githubassets.com/favicons/favicon.svg
+#     auth_type: oauth2          # none | api_key | oauth2
+#     oauth:                     # optional; discovered from the MCP server when omitted
+#       authorization_url: https://github.com/login/oauth/authorize
+#       token_url: https://github.com/login/oauth/access_token
+#       scopes: [repo, read:user]
+connectors: []

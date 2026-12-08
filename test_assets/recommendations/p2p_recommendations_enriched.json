@@ -1,0 +1,93 @@
+{
+  "engagement": {
+    "name": "P2P transformation assessment",
+    "client": "Example Manufacturing Group",
+    "industry": "Cross-functional",
+    "prepared_on": "2026-10-14",
+    "notes": "Five recommendations in the structured format, each exercising a different path for agent type and oversight. Expected results: test_assets/README.md section 7."
+  },
+  "recommendations": [
+    {
+      "id": "P2P-REC-001",
+      "process": {"l0": "Procure to Pay", "l1": "Procurement", "l2": "Requisitioning", "l3": "Create Purchase Requisition"},
+      "pain_point": "Requesters raise requisitions with missing cost centres and free-text items, so a third of them bounce back.",
+      "intervention": {"category": "Generative AI", "implementation_type": "agent", "mode": "Assist",
+                       "description": "A requisition copilot drafts the requisition with the requester in a chat and proposes catalogue items and the cost centre."},
+      "evidence": {"source": "Process mining of 12 months of requisitions", "type": "Internal data", "confidence": 0.84},
+      "value": {"metrics_impacted": ["Requisition rework rate", "Requisition cycle time"], "expected_benefits": ["Fewer returned requisitions"], "estimate": "1,200 hours a year"},
+      "feasibility": {"rating": "high", "notes": "The catalogue and cost-centre data are clean."},
+      "execution_profile": {"interaction_mode": "user_dialogue", "trigger": {"type": "user_request"}, "task_horizon": "few_steps", "memory_need": "session"},
+      "integrations": {"systems": [{"id": "erp", "name": "ERP", "access": "read", "description": "Catalogue, cost centres and budgets."}]},
+      "governance": {"human_oversight": "Human on the loop", "action_authority": "draft", "reversibility": "reversible",
+                     "responsible_ai_controls": ["Explain every proposed field"]},
+      "assumptions": ["Requesters review the draft before submitting"]
+    },
+    {
+      "id": "P2P-REC-003",
+      "process": {"l0": "Procure to Pay", "l1": "Sourcing", "l2": "Supplier Selection", "l3": "Compare Supplier Quotes"},
+      "pain_point": "Buyers compare quotes in spreadsheets and miss hidden costs.",
+      "intervention": {"category": "Generative AI", "implementation_type": "agent", "mode": "Assist",
+                       "description": "An agent normalises supplier quotes into one comparison with total cost of ownership and flags missing terms."},
+      "evidence": {"source": "Pilot on three sourcing events", "type": "Pilot result", "confidence": "high"},
+      "value": {"metrics_impacted": ["Savings captured", "Sourcing cycle time"], "expected_benefits": ["Better-informed awards"]},
+      "feasibility": {"rating": "medium", "notes": "Quotes arrive as PDF, spreadsheet and email."},
+      "execution_profile": {"workflow_determinism": "variable_steps", "interaction_mode": "autonomous", "trigger": {"type": "event", "description": "The last quote of a sourcing event arrives."},
+                            "task_horizon": "few_steps", "input_variability": "mixed_formats"},
+      "integrations": {"systems": [{"id": "sourcing_suite", "name": "Sourcing suite", "access": "read"}]},
+      "governance": {"human_oversight": {"model": "human_in_the_loop", "applies_to": "every_transaction", "reviewer_role": "Buyer"},
+                     "action_authority": "recommend", "reversibility": "reversible", "risk": {"rating": "medium"}},
+      "validation": {"criteria": ["Every quote line appears in the comparison", "Total cost of ownership is within 1% of a manual calculation on 20 events"]}
+    },
+    {
+      "id": "P2P-REC-005",
+      "process": {"l0": "Procure to Pay", "l1": "Supplier Management", "l2": "Vendor Master", "l3": "Maintain Vendor Master Data"},
+      "pain_point": "Fraudulent bank-detail change requests are hard to spot.",
+      "intervention": {"category": "AI", "implementation_type": "agentic_workflow", "mode": "Assist",
+                       "description": "A maker-checker flow: one agent prepares each bank-detail change with a call-back record, a checker agent reviews it, and a person approves it."},
+      "evidence": {"source": "Fraud incident review", "type": "Internal audit", "confidence": "medium"},
+      "value": {"metrics_impacted": ["Payment fraud losses"], "expected_benefits": ["No unverified bank-detail change reaches a payment run"]},
+      "feasibility": {"rating": "medium", "notes": "Needs a call-back log."},
+      "execution_profile": {"workflow_determinism": "fixed_steps", "interaction_mode": "autonomous", "trigger": {"type": "user_request"}},
+      "integrations": {"systems": [{"id": "vendor_master", "name": "Vendor master", "access": "read_write"}]},
+      "agent_design": {"primary_type": "task", "agents": [{"name": "Change maker", "role": "Prepares the change and the call-back record"},
+                                                          {"name": "Change checker", "role": "Checks the change against the call-back record"}]},
+      "governance": {"human_oversight": {"model": "human_in_the_loop", "applies_to": "every_transaction", "reviewer_role": "AP manager"},
+                     "action_authority": "write", "reversibility": "irreversible",
+                     "responsible_ai_controls": ["Two people approve every bank-detail change"]}
+    },
+    {
+      "id": "P2P-REC-006",
+      "process": {"l0": "Procure to Pay", "l1": "Accounts Payable", "l2": "Invoice Processing", "l3": "Invoice Extraction and Verification"},
+      "pain_point": "AP clerks key invoice data by hand and miss price differences.",
+      "intervention": {"category": "IDP", "implementation_type": "agentic_workflow", "mode": "Automate",
+                       "description": "Invoices are extracted, matched to the purchase order and goods receipt, and only exceptions go to an AP clerk."},
+      "evidence": {"source": "Pilot with 500 invoices", "type": "Pilot result", "confidence": 0.88},
+      "value": {"metrics_impacted": ["Touchless rate", "Cost per invoice"], "expected_benefits": ["Most invoices posted without manual keying"], "estimate": "EUR 310k a year"},
+      "feasibility": {"rating": "high"},
+      "execution_profile": {"workflow_determinism": "fixed_steps", "interaction_mode": "autonomous", "trigger": {"type": "document_arrival"},
+                            "task_horizon": "few_steps", "input_variability": "mixed_formats"},
+      "integrations": {"systems": [{"id": "erp", "name": "ERP", "access": "read"}],
+                       "connectors": [{"id": "erp_posting", "name": "ERP invoice posting", "target": "erp", "operations": ["post_invoice"], "requires_approval": true}]},
+      "governance": {"human_oversight": {"model": "human_in_the_loop", "applies_to": "exceptions_only", "reviewer_role": "AP clerk"},
+                     "action_authority": "write", "reversibility": "financial_impact", "risk": {"rating": "high"},
+                     "responsible_ai_controls": ["Show the source of every extracted field", "Log every correction"]},
+      "validation": {"criteria": ["99% of header fields correct on a 200-invoice sample", "No invoice posted without a three-way match or a person's approval"]}
+    },
+    {
+      "id": "P2P-REC-008",
+      "process": {"l0": "Procure to Pay", "l1": "Sourcing", "l2": "Sourcing Strategy", "l3": "Identify Sourcing Opportunities"},
+      "pain_point": "Savings opportunities are found only at contract renewal.",
+      "intervention": {"category": "Agentic AI", "implementation_type": "agent", "mode": "Advise",
+                       "description": "A proactive sourcing agent researches spend and market prices every month and proposes categories to re-source."},
+      "evidence": {"source": "Spend cube analysis", "type": "Internal data", "confidence": "medium"},
+      "value": {"metrics_impacted": ["Addressable savings"], "expected_benefits": ["Earlier sourcing events"]},
+      "feasibility": {"rating": "low", "notes": "Market price data must be bought."},
+      "execution_profile": {"workflow_determinism": "open_ended", "interaction_mode": "autonomous", "trigger": {"type": "schedule", "description": "First working day of each month."},
+                            "task_horizon": "long_running", "input_variability": "unstructured"},
+      "integrations": {"systems": [{"id": "spend_cube", "name": "Spend cube", "access": "read"}],
+                       "third_party_services": [{"id": "market_prices", "name": "Commodity price feed", "purpose": "Market prices by category"}]},
+      "governance": {"human_oversight": {"model": "human_out_of_the_loop"}, "action_authority": "recommend", "reversibility": "reversible"},
+      "validation": {"criteria": ["Every proposal cites the spend and the market data it is based on"]}
+    }
+  ]
+}

@@ -1,0 +1,405 @@
+"""Compiles a ``WorkflowDefinition`` DAG into a ``temporalio`` Python module
+(``generated_workflows/workflow_<name>.py``) that the worker imports and registers.
+
+Each step becomes a module-level activity (``@activity.defn(name=_fn_name(wf, step))``)
+and a ``@workflow.defn`` class dispatches the steps with signals, queries, an
+update, parallel groups, human reviews and connector slots. The generated module
+is syntax-checked before it is returned (08_google_cloud/04 "Compiler output").
+
+Determinism rules the generated code respects:
+- the workflow class uses only ``workflow.now()`` for time (in practice it needs none);
+- backend imports stay inside ``workflow.unsafe.imports_passed_through()`` so the
+  Temporal sandbox does not re-import SQLAlchemy and the Google SDKs per task;
+- activities are module-level functions registered by name; ``step_id_for_activity``
+  inverts ``_fn_name`` for ``workflow_engine/executions.py``.
+
+Every user-authored value reaches the module through ``_lit`` / ``_doc`` /
+``_comment`` so quotes, backslashes or newlines cannot break it.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import re
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+from app.services.workflow_engine.models import StepType, WorkflowDefinition, WorkflowStep
+
+MAX_VISITED = 50
+DEFAULT_TIMEOUT = 300
+QUICK_TIMEOUT = 30  # condition / transform
+REVIEW_TIMEOUT = 60
+DEFAULT_REVIEW_SLA = 86400
+
+
+class WorkflowCompileError(ValueError):
+    """The generated module is not valid Python."""
+
+
+# --------------------------------------------------------------------------- literal helpers
+def _ascii(text: str) -> str:
+    return text.encode("ascii", "backslashreplace").decode("ascii")
+
+
+def _lit(value: Any) -> str:
+    """A Python literal, ASCII-only (non-ASCII becomes escapes) so the module is valid
+    whatever encoding the file is later written or read with."""
+    return ascii(value)
+
+
+def _doc(text: Any) -> str:
+    s = " ".join(str(text or "").split())
+    s = s.replace("\\", "\\\\").replace('"""', "'''")
+    s = _ascii(s)
+    return s.rstrip('"').rstrip("\\")
+
+
+def _comment(text: Any) -> str:
+    return _ascii(" ".join(str(text or "").split()))
+
+
+# --------------------------------------------------------------------------- names
+def _word(text: str) -> str:
+    return re.sub(r"\W", "_", str(text or ""))
+
+
+def _fn_name(wf: str, step: str) -> str:
+    return f"run_{_word(wf)}_{_word(step)}"
+
+
+def step_id_for_activity(activity_name: str, wf_name: str, step_ids: Optional[Iterable[str]] = None) -> str:
+    """Inverse of ``_fn_name``. With ``step_ids``, the exact step whose name matches wins."""
+    if step_ids:
+        for sid in step_ids:
+            if _fn_name(wf_name, sid) == activity_name:
+                return sid
+    prefix = f"run_{_word(wf_name)}_"
+    if activity_name.startswith(prefix):
+        return activity_name[len(prefix):]
+    return activity_name[4:] if activity_name.startswith("run_") else activity_name
+
+
+def _to_class_name(name: str) -> str:
+    parts = [p for p in re.split(r"[^0-9A-Za-z]+", str(name or "")) if p]
+    cls = "".join(p[:1].upper() + p[1:] for p in parts) or "Workflow"
+    if not cls[0].isalpha():
+        cls = "Workflow" + cls
+    return cls
+
+
+# --------------------------------------------------------------------------- connector slots
+def _connector_slot_key(step: WorkflowStep) -> Tuple[str, Optional[str]]:
+    cfg = step.config or {}
+    return (str(cfg.get("connector_name") or cfg.get("connector_id") or ""), cfg.get("credentials_name") or None)
+
+
+def _slot_var(key: Tuple[str, Optional[str]]) -> str:
+    slug = re.sub(r"[^0-9a-zA-Z]+", "_", key[0]).strip("_").lower() or "connector"
+    if key[1]:
+        slug += "__" + (re.sub(r"[^0-9a-zA-Z]+", "_", key[1]).strip("_").lower() or "creds")
+    return f"_CONNECTOR_{slug}"
+
+
+def _collect_connector_slots(steps: List[WorkflowStep]) -> Dict[Tuple[str, Optional[str]], str]:
+    slots: Dict[Tuple[str, Optional[str]], str] = {}
+    for s in steps:
+        if s.type == StepType.CONNECTOR:
+            key = _connector_slot_key(s)
+            if key not in slots:
+                slots[key] = _slot_var(key)
+    return slots
+
+
+# --------------------------------------------------------------------------- code emission
+def _step_type(step: WorkflowStep) -> str:
+    return step.type.value if isinstance(step.type, StepType) else str(step.type)
+
+
+def _timeout_for(step: WorkflowStep) -> int:
+    t = _step_type(step)
+    if t in ("condition", "transform"):
+        return QUICK_TIMEOUT
+    if t == "human_review":
+        return REVIEW_TIMEOUT
+    return DEFAULT_TIMEOUT
+
+
+def _header(defn: WorkflowDefinition, with_connectors: bool) -> List[str]:
+    lines = [
+        f'"""Temporal workflow module for {_doc(defn.name)}.',
+        "",
+        f"{_doc(defn.description) or 'Generated workflow.'}",
+        "",
+        "Generated by app/services/temporal_workflows_compiler.py; do not edit by hand.",
+        '"""',
+        "from datetime import timedelta",
+        "",
+        "from temporalio import activity, workflow",
+        "from temporalio.common import RetryPolicy",
+        "",
+        "with workflow.unsafe.imports_passed_through():",
+        "    import asyncio",
+        "    import json",
+        "    import os",
+        "    import sys",
+        "    from typing import Any, Dict, List, Optional",
+        "",
+        "    if not workflow.unsafe.in_sandbox():",
+        "        _BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'backend'))",
+        "        if os.path.isdir(_BACKEND_DIR) and _BACKEND_DIR not in sys.path:",
+        "            sys.path.insert(0, _BACKEND_DIR)",
+        "",
+        "    from app.services.workflow_engine.models import StepType, WorkflowStep",
+        "    from app.services.workflow_engine.step_runners import open_review, run_step",
+    ]
+    if with_connectors:
+        lines += [
+            "    from app.auth.context import current_workspace_id",
+            "    from app.providers.context import current_context",
+            "    from app.providers.google.connectors import call_tool",
+            "    from app.services.connector_service import flatten_tool_result",
+            "    from app.services.workflow_engine.step_runners import resolve_connector_arguments",
+        ]
+    lines.append("")
+    return lines
+
+
+def _activity(wf: str, step: WorkflowStep, slots: Dict[Tuple[str, Optional[str]], str]) -> List[str]:
+    fn = _fn_name(wf, step.id)
+    step_json = json.dumps(step.model_dump(mode="json"), ensure_ascii=True, sort_keys=True)
+    t = _step_type(step)
+    lines = [
+        "",
+        f"# step {_comment(step.id)} ({t}){': ' + _comment(step.description)[:160] if step.description else ''}",
+        f"_STEP_{_word(step.id)} = {_lit(step_json)}",
+        "",
+        "",
+        f"@activity.defn(name={_lit(fn)})",
+        f"async def {fn}(variables: dict) -> Any:",
+        f"    step_def = WorkflowStep.model_validate(json.loads(_STEP_{_word(step.id)}))",
+    ]
+    if t == "human_review":
+        lines += [
+            "    opened = open_review(step_def, dict(variables or {}))",
+            "    if asyncio.iscoroutine(opened):",
+            "        opened = await opened",
+            "    return opened",
+        ]
+    elif t == "connector":
+        slot = slots[_connector_slot_key(step)]
+        lines += [
+            "    arguments = resolve_connector_arguments(step_def, dict(variables or {}))",
+            f"    tool_name = (step_def.config or {{}}).get('tool_name')",
+            "    if not tool_name:",
+            f"        raise Exception({_lit('Connector step is missing ' + repr('tool_name'))})",
+            "    result = await call_tool(",
+            f"        current_context(), {slot}['connector'], tool_name, arguments,",
+            f"        credentials_name={slot}.get('credentials_name'), workspace_id=current_workspace_id(),",
+            "    )",
+            "    if isinstance(result, dict) and result.get('isError'):",
+            f"        raise Exception('Connector tool ' + str(tool_name) + ' failed: ' + str(flatten_tool_result(result))[:1000])",
+            "    return flatten_tool_result(result)",
+        ]
+    else:
+        lines += [
+            "    result = await run_step(step_def, dict(variables or {}))",
+            "    if getattr(result, 'status', None) == 'failed':",
+            f"        raise Exception(result.error or {_lit('Step ' + step.id + ' failed')})",
+            "    return result.output",
+        ]
+    lines.append("")
+    return lines
+
+
+def _call(wf: str, step: WorkflowStep) -> str:
+    return (
+        f"workflow.execute_activity({_fn_name(wf, step.id)}, dict(variables), "
+        f"start_to_close_timeout=timedelta(seconds={_timeout_for(step)}), "
+        "retry_policy=RetryPolicy(maximum_attempts=3))"
+    )
+
+
+def _merge(indent: str, step_id: str, var: str) -> List[str]:
+    return [
+        f"{indent}outputs[{_lit(step_id)}] = {var}",
+        f"{indent}variables[{_lit('step_' + step_id + '_output')}] = {var}",
+        f"{indent}if isinstance({var}, dict):",
+        f"{indent}    variables.update({var})",
+        f"{indent}self._last_result = {var}",
+        f"{indent}self._progress[{_lit(step_id)}] = 'completed'",
+    ]
+
+
+def _next_of(step: WorkflowStep) -> Optional[str]:
+    return step.next_steps[0] if step.next_steps else None
+
+
+def _workflow_class(defn: WorkflowDefinition, steps: List[WorkflowStep]) -> List[str]:
+    wf = defn.name
+    cls = _to_class_name(wf)
+    groups: Dict[str, List[WorkflowStep]] = {}
+    for s in steps:
+        if s.parallel_group:
+            groups.setdefault(s.parallel_group, []).append(s)
+    entry = defn.entry_step or (steps[0].id if steps else None)
+    L: List[str] = [
+        "",
+        # RuntimeError (review rejected / timed out) must fail the *run*; by default a
+        # non-Temporal exception only fails the workflow task, which retries forever.
+        f"@workflow.defn(name={_lit(wf)}, failure_exception_types=[RuntimeError])",
+        f"class {cls}:",
+        f'    """{_doc(defn.description) or _doc(wf)}"""',
+        "",
+        "    def __init__(self) -> None:",
+        "        self._progress: Dict[str, str] = {}",
+        "        self._user_signals: List[Any] = []",
+        "        self._last_result: Any = None",
+        "        self._reviews: Dict[str, Dict[str, Any]] = {}",
+        "        self._pending_review: Optional[Dict[str, Any]] = None",
+        "",
+        "    def _record_decision(self, payload: Any) -> Dict[str, Any]:",
+        "        data = dict(payload or {}) if isinstance(payload, dict) else {'decision': str(payload or '')}",
+        "        step_id = data.get('step_id') or (self._pending_review or {}).get('step_id')",
+        "        if not step_id:",
+        "            return {'accepted': False, 'reason': 'no review is pending'}",
+        "        self._reviews[str(step_id)] = data",
+        "        return {'accepted': True, 'step_id': step_id, 'decision': data.get('decision')}",
+        "",
+        "    @workflow.signal",
+        "    def review_decision(self, payload: dict) -> None:",
+        "        self._record_decision(payload)",
+        "",
+        "    @workflow.signal",
+        "    def user_message(self, message: Any) -> None:",
+        "        self._user_signals.append(message)",
+        "",
+        "    @workflow.update",
+        "    async def decide_review(self, payload: dict) -> dict:",
+        "        return self._record_decision(payload)",
+        "",
+        "    @workflow.query",
+        "    def get_pending_review(self) -> Any:",
+        "        return self._pending_review",
+        "",
+        "    @workflow.query",
+        "    def get_progress(self) -> dict:",
+        "        return dict(self._progress)",
+        "",
+        "    @workflow.query",
+        "    def get_last_result(self) -> Any:",
+        "        return self._last_result",
+        "",
+        "    @workflow.query",
+        "    def get_result(self) -> Any:",
+        "        return self._last_result",
+        "",
+        "    @workflow.run",
+        "    async def run(self, input: dict) -> dict:",
+        "        variables: Dict[str, Any] = dict((input or {}).get('variables') or {})",
+        "        outputs: Dict[str, Any] = {}",
+        "        visited: List[str] = []",
+        f"        current_step: Optional[str] = {_lit(entry)}",
+        f"        while current_step and len(visited) < {MAX_VISITED}:",
+        "            visited.append(current_step)",
+        "            self._progress[current_step] = 'running'",
+        "            if current_step is None:",
+        "                break",
+    ]
+    emitted_groups: set = set()
+    for s in steps:
+        t = _step_type(s)
+        if s.parallel_group and len(groups.get(s.parallel_group, [])) > 1:
+            if s.parallel_group in emitted_groups:
+                continue
+            emitted_groups.add(s.parallel_group)
+            members = groups[s.parallel_group]
+            cond = " or ".join(f"current_step == {_lit(m.id)}" for m in members)
+            L.append(f"            elif {cond}:")
+            L.append(f"                # parallel group {_comment(s.parallel_group)}")
+            calls = ", ".join(_call(wf, m) for m in members)
+            L.append(f"                results = await asyncio.gather({calls})")
+            for i, m in enumerate(members):
+                L.append(f"                visited.append({_lit(m.id)}) if {_lit(m.id)} not in visited else None")
+                L += _merge("                ", m.id, f"results[{i}]")
+            L.append(f"                current_step = {_lit(_next_of(members[0]))}")
+            continue
+        L.append(f"            elif current_step == {_lit(s.id)}:")
+        if t == "human_review":
+            cfg = s.config or {}
+            sla = int(cfg.get("sla_seconds") or 0) or None
+            L += [
+                f"                opened = await {_call(wf, s)}",
+                "                opened = opened or {}",
+                "                if opened.get('skip'):",
+                "                    review_out = {'review': {'decision': 'not_sampled'}}",
+                "                else:",
+                f"                    self._pending_review = {{'step_id': {_lit(s.id)}, **opened}}",
+                f"                    sla = int(opened.get('sla_seconds') or {_lit(sla or DEFAULT_REVIEW_SLA)})",
+                "                    try:",
+                f"                        await workflow.wait_condition(lambda: {_lit(s.id)} in self._reviews, timeout=timedelta(seconds=sla))",
+                f"                        decision_data = self._reviews.get({_lit(s.id)}) or {{}}",
+                "                    except asyncio.TimeoutError:",
+                "                        decision_data = {'decision': 'timed_out'}",
+                "                    self._pending_review = None",
+                "                    decision = str(decision_data.get('decision') or 'approve')",
+                "                    if decision == 'timed_out' and opened.get('on_timeout') == 'approve':",
+                "                        decision = 'approve'",
+                "                    if decision in ('reject', 'rejected', 'timed_out'):",
+                f"                        raise RuntimeError({_lit('Human review ' + s.id + ': ')} + decision + {_lit(' — ')} + str(decision_data.get('comment') or ''))",
+                "                    edits = decision_data.get('edits') if isinstance(decision_data.get('edits'), dict) else {}",
+                "                    review_out = {'review': {'decision': decision, 'comment': decision_data.get('comment'),",
+                "                                             'decided_by': decision_data.get('decided_by'), 'review_id': opened.get('review_id')}, **edits}",
+            ]
+            L += _merge("                ", s.id, "review_out")
+            L.append(f"                current_step = {_lit(_next_of(s))}")
+        elif t == "condition":
+            L.append(f"                out = await {_call(wf, s)}")
+            L += _merge("                ", s.id, "out")
+            L.append("                current_step = out.get('next_step') if isinstance(out, dict) else None")
+        else:
+            L.append(f"                out = await {_call(wf, s)}")
+            L += _merge("                ", s.id, "out")
+            L.append(f"                current_step = {_lit(_next_of(s))}")
+    L += [
+        "            else:",
+        "                break",
+        "        return outputs",
+        "",
+    ]
+    return L
+
+
+def _assert_compiles(code: str, name: str) -> None:
+    try:
+        compile(code, f"workflow_{name}.py", "exec")
+    except SyntaxError as exc:
+        raise WorkflowCompileError(f"Generated module for '{name}' is not valid Python (line {exc.lineno}: {exc.msg}).") from exc
+
+
+def compile_workflow_to_python(definition: WorkflowDefinition) -> str:
+    """The module source for one workflow definition (pure; the caller writes the file)."""
+    defn = definition.model_copy(deep=True) if hasattr(definition, "model_copy") else copy.deepcopy(definition)
+    steps = list(defn.steps)
+    try:
+        from app.services.workflow_engine.output_contracts import attach_output_contracts
+
+        attach_output_contracts(steps)
+    except ImportError:  # pragma: no cover - output_contracts is part of the engine package
+        pass
+    slots = _collect_connector_slots(steps)
+    lines = _header(defn, bool(slots))
+    if slots:
+        lines.append("# connector slots: which connector and credentials each connector step uses")
+        for (name, creds), var in slots.items():
+            lines.append(f"{var} = {{'connector': {_lit(name)}, 'credentials_name': {_lit(creds)}}}")
+        lines.append("")
+    for s in steps:
+        lines += _activity(defn.name, s, slots)
+    lines += _workflow_class(defn, steps)
+    code = "\n".join(lines).rstrip() + "\n"
+    _assert_compiles(code, defn.name)
+    return code
+
+
+def activity_names(definition: WorkflowDefinition) -> List[str]:
+    return [_fn_name(definition.name, s.id) for s in definition.steps]

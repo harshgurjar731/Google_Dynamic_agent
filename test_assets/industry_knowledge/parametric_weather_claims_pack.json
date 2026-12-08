@@ -1,0 +1,107 @@
+{
+  "format": "industry-knowledge-pack/v1",
+  "node": "domain.insurance",
+  "jurisdiction": "EU",
+  "source": "Test pack: simplified parametric event-weather insurance wording, written for testing the Industry knowledge feature with third-party services. Not a real policy wording.",
+  "entries": [
+    {
+      "category": "regulation",
+      "force": "mandatory",
+      "node": "domain.insurance.claims",
+      "title": "Settle on recorded reanalysis weather only",
+      "body": "A parametric claim must be settled only on the recorded daily weather for the event location and date: precipitation_sum (mm) and wind_gusts_10m_max (km/h) from the Open-Meteo historical archive (archive-api.open-meteo.com/v1/archive, timezone UTC). Never use a forecast, a news report or the claimant's own account of the weather.",
+      "tags": ["weather data", "open-meteo", "reanalysis", "parametric trigger"],
+      "source_page": 3
+    },
+    {
+      "category": "business_rule",
+      "force": "mandatory",
+      "node": "domain.insurance.claims",
+      "title": "Payout tiers for rain and wind",
+      "body": "Daily rain of at least 15.0 mm pays 50% of the sum insured; at least 50.0 mm pays 100%. A maximum wind gust of at least 100.0 km/h pays 100%. When several tiers are met the highest payout wins; when none is met the payout is 0%.",
+      "tags": ["payout tier", "rain", "wind gust", "trigger", "threshold"],
+      "source_page": 4
+    },
+    {
+      "category": "business_rule",
+      "force": "mandatory",
+      "node": "domain.insurance.claims",
+      "title": "Sum insured is capped at EUR 100,000",
+      "body": "The sum insured used for a payout must not exceed EUR 100,000 per event. When the policy's sum insured is higher, use EUR 100,000 and add the reason code SUM_INSURED_CAPPED.",
+      "tags": ["cap", "limit", "sum insured"],
+      "source_page": 4
+    },
+    {
+      "category": "metric",
+      "force": "informational",
+      "node": "domain.insurance.claims",
+      "title": "Settlement amount formula",
+      "body": "The settlement in EUR is max(0, payout_percent x capped_sum_insured - 250): a fixed EUR 250 deductible is taken from every paid claim. Compute with Decimal and round half-up to 2 decimals.",
+      "tags": ["settlement", "deductible", "payout amount", "formula"],
+      "source_page": 5
+    },
+    {
+      "category": "business_rule",
+      "force": "mandatory",
+      "node": "domain.insurance.claims",
+      "title": "Policy period and 14-day notification checks come first",
+      "body": "Check in this order and stop at the first failure, paying 0%: (1) the event date lies within the policy period, start and end dates included, else OUTSIDE_POLICY_PERIOD; (2) the claim was reported no more than 14 days after the event date, else LATE_NOTIFICATION; (3) only then apply the weather payout tiers.",
+      "tags": ["policy period", "notification", "late claim", "eligibility", "check order"],
+      "source_page": 6
+    },
+    {
+      "category": "standard",
+      "force": "mandatory",
+      "node": "domain.insurance.claims",
+      "title": "Fixed claim reason codes and their order",
+      "body": "Every claim decision must carry reason codes from this list, in this order: OUTSIDE_POLICY_PERIOD, LATE_NOTIFICATION, BELOW_TRIGGER, TRIGGER_50, TRIGGER_100, SUM_INSURED_CAPPED, CURRENCY_CONVERTED. A paid claim has exactly one of TRIGGER_50 or TRIGGER_100 (the winning tier); CURRENCY_CONVERTED is added when the payout currency is not EUR.",
+      "tags": ["reason codes", "decision", "audit"],
+      "source_page": 7
+    },
+    {
+      "category": "business_rule",
+      "force": "recommended",
+      "node": "domain.insurance.claims",
+      "title": "Convert at the ECB reference rate of the event date",
+      "body": "A non-EUR amount is converted from EUR at the ECB euro reference rate of that day, for example from api.frankfurter.dev/v1/<date>?base=EUR&symbols=<code>; multiply and round half-up to 2 decimals. EUR uses a rate of 1.",
+      "tags": ["exchange rate", "ecb", "frankfurter", "conversion"],
+      "source_page": 8
+    },
+    {
+      "category": "regulation",
+      "force": "prohibited",
+      "node": "domain.insurance.claims",
+      "title": "Personal characteristics and claims history are not used",
+      "body": "A parametric settlement must never depend on the claimant's nationality, age, sex, other personal characteristics or number of prior claims; only the policy terms, the dates and the recorded weather decide it.",
+      "tags": ["fairness", "personal data", "nationality", "claims history"],
+      "source_page": 2
+    },
+    {
+      "category": "definition",
+      "force": "informational",
+      "title": "Basis risk",
+      "body": "Basis risk is the gap between a parametric payout and the policyholder's actual loss: a payout can be due with no loss, or a loss can occur without the trigger being met.",
+      "tags": ["basis risk", "parametric insurance"],
+      "source_page": 1
+    },
+    {
+      "category": "regulation",
+      "force": "mandatory",
+      "node": "domain.insurance.claims",
+      "jurisdiction": "US",
+      "title": "Prompt payment within 30 days of proof of loss",
+      "body": "An insurer must pay or deny a claim within 30 days of receiving proof of loss, or pay interest on the late amount.",
+      "tags": ["prompt payment", "claims handling", "deadline"],
+      "source_page": 10
+    },
+    {
+      "category": "definition",
+      "force": "informational",
+      "node": "domain.insurance.life",
+      "title": "Contestability period",
+      "body": "The contestability period is the first two years of a life insurance policy, during which the insurer may investigate and dispute a claim for misstatements in the application.",
+      "tags": ["life insurance", "contestability", "misrepresentation"],
+      "source_page": 11
+    }
+  ]
+}

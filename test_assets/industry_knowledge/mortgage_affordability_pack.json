@@ -1,0 +1,107 @@
+{
+  "format": "industry-knowledge-pack/v1",
+  "node": "domain.lending",
+  "jurisdiction": "UK",
+  "source": "Test pack: simplified UK residential mortgage affordability policy, written for testing the Industry knowledge feature. Not legal advice.",
+  "entries": [
+    {
+      "category": "regulation",
+      "force": "mandatory",
+      "node": "domain.lending.mortgage",
+      "title": "Affordability uses a stressed interest rate",
+      "body": "Affordability must be assessed at a stressed rate: the contract rate plus 3.00 percentage points, and never less than 7.00% a year. The stressed rate is max(contract_rate + 3.00, 7.00), in percent with 2 decimals.",
+      "as_of": "2025-01-01",
+      "tags": ["stress test", "stressed rate", "affordability", "interest rate"],
+      "source_page": 4
+    },
+    {
+      "category": "metric",
+      "force": "informational",
+      "node": "domain.lending.mortgage",
+      "title": "Loan-to-value ratio",
+      "body": "Loan-to-value (LTV) is loan_amount / property_value x 100, in percent rounded to 1 decimal. The rounded value is the one compared with the thresholds.",
+      "tags": ["ltv", "loan to value", "ratio"],
+      "source_page": 5
+    },
+    {
+      "category": "metric",
+      "force": "informational",
+      "node": "domain.lending.mortgage",
+      "title": "Stressed debt-to-income ratio",
+      "body": "Stressed debt-to-income (DTI) is (stressed monthly mortgage payment + existing monthly debt payments) / (gross annual income / 12) x 100, in percent rounded to 1 decimal. Use the monthly payment rounded to 2 decimals; the rounded DTI is compared with the thresholds.",
+      "tags": ["dti", "debt to income", "affordability", "ratio"],
+      "source_page": 5
+    },
+    {
+      "category": "metric",
+      "force": "informational",
+      "title": "Annuity repayment formula",
+      "body": "The monthly repayment of a capital-and-interest loan is P x r / (1 - (1 + r)^-n), where P is the loan amount, r is the annual rate in percent / 12 / 100 and n is the term in years x 12. Round the payment to 2 decimals.",
+      "tags": ["monthly payment", "annuity", "repayment", "amortisation"],
+      "source_page": 6
+    },
+    {
+      "category": "business_rule",
+      "force": "mandatory",
+      "node": "domain.lending.mortgage",
+      "title": "Decline above 95% LTV or 45% stressed DTI",
+      "body": "An application must be declined when the LTV is above 95.0% or the stressed DTI is above 45.0%. A declined application lists only its decline reason codes.",
+      "tags": ["decline", "ltv", "dti", "credit decision"],
+      "source_page": 7
+    },
+    {
+      "category": "business_rule",
+      "force": "recommended",
+      "node": "domain.lending.mortgage",
+      "title": "Refer between 85-95% LTV or 40-45% stressed DTI",
+      "body": "An application that is not declined is referred to an underwriter when the LTV is above 85.0% (up to 95.0%) or the stressed DTI is above 40.0% (up to 45.0%). Otherwise it is approved.",
+      "tags": ["refer", "underwriter", "ltv", "dti", "credit decision"],
+      "source_page": 7
+    },
+    {
+      "category": "standard",
+      "force": "mandatory",
+      "node": "domain.lending.mortgage",
+      "title": "Fixed decision reason codes",
+      "body": "Every decision must carry reason codes from this list, in this order: LTV_OVER_MAX, DTI_OVER_MAX (decline); LTV_REFER, DTI_REFER (refer); STRESS_FLOOR_APPLIED (when the 7.00% floor set the stressed rate, on an approve or a refer). An approval without the floor has no reason codes.",
+      "tags": ["reason codes", "decision", "audit"],
+      "source_page": 8
+    },
+    {
+      "category": "regulation",
+      "force": "prohibited",
+      "title": "Protected characteristics are never used",
+      "body": "A lending decision must never use age, sex, race, religion, disability or any other protected characteristic under the Equality Act 2010, nor a postcode as a proxy for them, even when the application contains them.",
+      "as_of": "2010-10-01",
+      "tags": ["equality act", "protected characteristics", "fair lending", "postcode"],
+      "source_page": 2
+    },
+    {
+      "category": "standard",
+      "force": "recommended",
+      "title": "Money and percentage formats",
+      "body": "Show amounts in GBP with the pound sign, thousands separators and 2 decimals (for example £12,345.67). Show ratios as percentages with 1 decimal (12.3%) and interest rates with 2 decimals (6.10%).",
+      "tags": ["format", "gbp", "currency", "percent"],
+      "source_page": 9
+    },
+    {
+      "category": "regulation",
+      "force": "mandatory",
+      "node": "domain.lending.mortgage",
+      "jurisdiction": "US",
+      "title": "Qualified mortgage 43% debt-to-income limit",
+      "body": "A qualified mortgage must not have a debt-to-income ratio above 43%.",
+      "tags": ["qualified mortgage", "dti", "atr"],
+      "source_page": 11
+    },
+    {
+      "category": "definition",
+      "force": "informational",
+      "node": "domain.lending.vehicle_finance",
+      "title": "Balloon payment",
+      "body": "A balloon payment is a large final payment at the end of a vehicle finance agreement, after lower monthly payments, that the customer pays to keep the vehicle.",
+      "tags": ["balloon", "pcp", "car finance"],
+      "source_page": 12
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+# Runs only the Tool Service (the repo-root and deploy/ compose files define their own).
+#   cd tool-service && docker compose up -d --build
+# Settings come from tool-service/.env (copy .env.example). Credentials are
+# Application Default Credentials: on the VM the attached service account is used
+# with no key file. For local development with a key file, uncomment the two
+# GOOGLE_APPLICATION_CREDENTIALS lines below (the key is mounted read-only).
+version: "3.9"
+
+services:
+  tool-service:
+    build: .
+    ports:
+      - "9000:9000"
+    env_file: ./.env
+    environment:
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+      GOOGLE_GENAI_LOCATION: ${GOOGLE_GENAI_LOCATION:-global}
+      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://host.docker.internal:8000}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      # GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/gcp-sa.json
+    volumes:
+      - tool-data:/app/dynamic_tools
+      - tool-db:/app/db
+      - tool-docs:/app/documents
+      # - ${GOOGLE_SA_KEY_FILE:-./dev-sa.json}:/run/secrets/gcp-sa.json:ro
+    networks:
+      - tool-net
+    restart: unless-stopped
+
+  # Future MCP server containers (placeholders):
+  # mcp-filesystem:
+  #   image: mcp/filesystem:latest
+  #   volumes:
+  #     - tool-docs:/data:ro
+  #   networks:
+  #     - tool-net
+  # mcp-database:
+  #   image: mcp/postgres:latest
+  #   environment:
+  #     DATABASE_URL: postgresql://user:password@db:5432/app
+  #   networks:
+  #     - tool-net
+
+volumes:
+  tool-data:
+  tool-db:
+  tool-docs:
+
+networks:
+  tool-net:
+    driver: bridge

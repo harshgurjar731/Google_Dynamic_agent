@@ -1,0 +1,55 @@
+# Closed agent-archetype vocabularies (the API refuses to edit them).
+# Must mirror AgentType and AgentPattern in catalog/vocab.py. An agent's archetype
+# becomes a tag (has_agent_type / has_pattern) that reuse matches on and the graph draws.
+# NOTE: reconstructed from the replication description (not verbatim).
+schemes:
+  - id: agent_type
+    label: Agent type
+    description: The primary shape of an agent, decided per capability by the archetype layer.
+  - id: agent_pattern
+    label: Agent pattern
+    description: Patterns layered on a task or goal agent.
+
+concepts:
+  - id: agent_type.task
+    scheme: agent_type
+    parent: null
+    label: Task agent
+    definition: Performs one bounded job with known inputs and a fixed sequence of steps.
+    synonyms: [task agent, bounded, fixed workflow]
+  - id: agent_type.goal
+    scheme: agent_type
+    parent: null
+    label: Goal agent
+    definition: Pursues an open-ended goal, choosing its own steps and tools until it is met.
+    synonyms: [goal agent, autonomous, open-ended]
+  - id: agent_type.conversational
+    scheme: agent_type
+    parent: null
+    label: Conversational agent
+    definition: Holds a multi-turn dialogue with a person, keeping context between turns.
+    synonyms: [conversational, chat, copilot, assistant]
+  - id: agent_pattern.tool_using_react
+    scheme: agent_pattern
+    parent: null
+    label: Tool-using (ReAct)
+    definition: Alternates reasoning and tool calls, observing each result before the next step.
+    synonyms: [react, tool using]
+  - id: agent_pattern.planner_executor
+    scheme: agent_pattern
+    parent: null
+    label: Planner–executor
+    definition: Writes a plan first, then executes the plan's steps one by one.
+    synonyms: [planner executor, plan and execute]
+  - id: agent_pattern.reflective
+    scheme: agent_pattern
+    parent: null
+    label: Reflective
+    definition: Critiques and revises its own draft before answering.
+    synonyms: [reflective, self critique, reflection]
+  - id: agent_pattern.multi_agent
+    scheme: agent_pattern
+    parent: null
+    label: Multi-agent
+    definition: Delegates parts of the work to other agents through handoffs.
+    synonyms: [multi agent, handoff, delegation]

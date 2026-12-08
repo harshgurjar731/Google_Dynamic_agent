@@ -1,0 +1,110 @@
+[
+  {
+    "title": "Task agent for fixed-step extraction",
+    "body": "Always use a task agent when the process runs the same steps every time, such as reading a document, extracting its fields and checking them. Limit it to four tool rounds.",
+    "kind": "guidance",
+    "category": "archetype",
+    "audience": "builder",
+    "subject": "agent",
+    "strength": "must",
+    "status": "active",
+    "conditions": [{"attribute": "execution_profile.workflow_determinism", "op": "eq", "value": "fixed_steps"}],
+    "effect": {"archetype.primary_type": "task", "archetype.max_tool_rounds": 4}
+  },
+  {
+    "title": "Self-check anything with financial impact",
+    "body": "An agent whose output moves money or cannot be undone must check its own draft against the validation criteria before returning it.",
+    "kind": "guidance",
+    "category": "governance",
+    "audience": "builder",
+    "subject": "both",
+    "strength": "must",
+    "status": "active",
+    "conditions": [{"attribute": "governance.reversibility", "op": "in", "value": ["financial_impact", "irreversible"]}],
+    "effect": {"archetype.patterns.add": ["reflective"]}
+  },
+  {
+    "title": "Conversational agent for dialogue",
+    "body": "Choose a conversational agent only when a person talks to it to get the work done; never for work that runs on its own.",
+    "kind": "guidance",
+    "category": "archetype",
+    "audience": "builder",
+    "subject": "agent",
+    "strength": "should",
+    "status": "active",
+    "conditions": [{"attribute": "execution_profile.interaction_mode", "op": "in", "value": ["user_dialogue", "embedded_assist"]}],
+    "effect": {"archetype.primary_type": "conversational"}
+  },
+  {
+    "title": "Planner-executor for open-ended goals",
+    "body": "When the steps cannot be known in advance, build a goal agent that plans, executes and re-plans, and give it the reasoning model.",
+    "kind": "guidance",
+    "category": "archetype",
+    "audience": "builder",
+    "subject": "agent",
+    "strength": "should",
+    "status": "active",
+    "conditions": [{"attribute": "execution_profile.workflow_determinism", "op": "eq", "value": "open_ended"}],
+    "effect": {"archetype.primary_type": "goal", "archetype.patterns.add": ["planner_executor"], "archetype.model_preference": "reasoning"}
+  },
+  {
+    "title": "Never post a payment without review",
+    "body": "No agent or workflow may post a payment, release a payment run or change supplier bank details without a person approving it first.",
+    "kind": "guidance",
+    "category": "governance",
+    "audience": "both",
+    "subject": "both",
+    "strength": "avoid",
+    "status": "active",
+    "conditions": [],
+    "effect": {}
+  },
+  {
+    "title": "Mask personal data in logs",
+    "body": "Mask bank accounts, tax ids and the names of private individuals before anything is written to a log or a trace.",
+    "kind": "guidance",
+    "category": "data_handling",
+    "audience": "both",
+    "subject": "both",
+    "strength": "must",
+    "status": "active",
+    "conditions": [],
+    "effect": {}
+  },
+  {
+    "title": "Keep instructions short and testable",
+    "body": "An instruction says what the agent produces and how to tell it is done, in a few sentences; each success criterion is something a reviewer can check.",
+    "kind": "guidance",
+    "category": "instruction_style",
+    "audience": "builder",
+    "subject": "agent",
+    "strength": "should",
+    "status": "active",
+    "conditions": [],
+    "effect": {}
+  },
+  {
+    "title": "Name tools by verb and object",
+    "body": "Tool names read as an action on a thing, such as extract_invoice_fields or match_purchase_order; avoid vague names such as process or helper.",
+    "kind": "guidance",
+    "category": "naming",
+    "audience": "builder",
+    "subject": "both",
+    "strength": "should",
+    "status": "active",
+    "conditions": [],
+    "effect": {}
+  },
+  {
+    "title": "Prefer the fast model for simple extraction",
+    "body": "For short, well-structured documents a fast model is usually accurate enough and much cheaper; check the error rate on a sample first.",
+    "kind": "guidance",
+    "category": "model_choice",
+    "audience": "builder",
+    "subject": "agent",
+    "strength": "may",
+    "status": "proposed",
+    "conditions": [{"attribute": "execution_profile.input_variability", "op": "in", "value": ["fixed_schema", "semi_structured"]}],
+    "effect": {"archetype.model_preference": "fast"}
+  }
+]

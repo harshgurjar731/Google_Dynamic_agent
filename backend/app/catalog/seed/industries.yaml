@@ -1,0 +1,126 @@
+# The single owner of the `domain` scheme: industry -> domain -> subdomain.
+# The level is derived from depth and never stored. Ids already in use were
+# re-parented, never renamed (annotations point at ids).
+# Synonyms are matched against goals by matcher.score_concepts, so write the phrases
+# people actually use. A synonym starting with "!" replaces the default phrase set
+# instead of adding to it (used where a label is an ordinary English word).
+# domain.system is a sibling of the industries for foundation-tier agents; its
+# synonyms ["!"] make it unmatchable, and scope_for_goal adds it to every scope.
+# The loader merges files in sorted name order (later wins): do not declare domain
+# concepts in schemes.yaml.
+# NOTE: reconstructed from the replication description (not verbatim).
+concepts:
+  # ================================================================ industries
+  - {id: domain.bfsi, scheme: domain, parent: null, label: "Banking, financial services & insurance", definition: "Banks, lenders, insurers, markets, payments and wealth managers.", synonyms: [bfsi, financial services, fintech, bank, insurer]}
+  - {id: domain.healthcare, scheme: domain, parent: null, label: Healthcare, definition: "Providers, payers and pharmacies delivering and paying for care.", synonyms: [healthcare, hospital, clinic, patient, payer]}
+  - {id: domain.technology, scheme: domain, parent: null, label: Technology, definition: "Software, platforms and IT services.", synonyms: [software, saas, it services, tech company]}
+  - {id: domain.retail, scheme: domain, parent: null, label: Retail, definition: "Selling goods to consumers in stores and online.", synonyms: [retail, store, shop, e-commerce, ecommerce]}
+  - {id: domain.manufacturing, scheme: domain, parent: null, label: Manufacturing, definition: "Making physical products in plants and factories.", synonyms: [manufacturing, factory, plant, production line]}
+  - {id: domain.energy, scheme: domain, parent: null, label: Energy & utilities, definition: "Generation, networks and retail supply of electricity, gas and water.", synonyms: [energy, utility, utilities, electricity, power grid]}
+  - {id: domain.public_sector, scheme: domain, parent: null, label: Public sector, definition: "Government agencies and public services.", synonyms: [government, public sector, agency, municipality, citizen services]}
+  - {id: domain.telecom, scheme: domain, parent: null, label: Telecommunications & media, definition: "Mobile, fixed and broadband operators and their media services.", synonyms: [telecom, telco, mobile operator, broadband, carrier]}
+  - {id: domain.logistics, scheme: domain, parent: null, label: Logistics, definition: "Moving and storing goods: freight, warehousing and delivery.", synonyms: [logistics, shipping, freight, courier, supply chain]}
+  - {id: domain.real_estate, scheme: domain, parent: null, label: Real estate, definition: "Owning, letting and managing property.", synonyms: [real estate, property, landlord, tenant]}
+  - {id: domain.travel, scheme: domain, parent: null, label: Travel & hospitality, definition: "Airlines, hotels and travel sellers.", synonyms: [travel, hotel, airline, hospitality, booking]}
+  - {id: domain.education, scheme: domain, parent: null, label: Education, definition: "Schools, universities and training providers.", synonyms: ["!education sector", "!admissions", "!university", "!school", "!student"]}
+  - {id: domain.cross_functional, scheme: domain, parent: null, label: Cross-functional, definition: "Functions every organisation runs, whatever its sector.", synonyms: ["!cross functional", "!back office"]}
+  - {id: domain.system, scheme: domain, parent: null, label: System, definition: "Platform-level agents of the foundation tier; never a goal's scope.", synonyms: ["!"]}
+
+  # ================================================================ BFSI
+  - {id: domain.banking, scheme: domain, parent: domain.bfsi, label: Banking, definition: "Retail and business bank accounts and services.", synonyms: [bank account, current account, deposit, banking]}
+  - {id: domain.banking.kyc, scheme: domain, parent: domain.banking, label: KYC & onboarding checks, definition: "Verifying customer identity and screening against watchlists.", synonyms: [kyc, know your customer, aml, identity verification, sanctions screening]}
+  - {id: domain.banking.accounts, scheme: domain, parent: domain.banking, label: Account servicing, definition: "Opening, maintaining and closing accounts.", synonyms: [account opening, account closure, statement]}
+  - {id: domain.banking.cards, scheme: domain, parent: domain.banking, label: Cards, definition: "Debit and credit card issuing and servicing.", synonyms: [credit card, debit card, card dispute, chargeback]}
+  - {id: domain.banking.fraud, scheme: domain, parent: domain.banking, label: Fraud, definition: "Detecting and handling fraudulent activity.", synonyms: [fraud, suspicious transaction, scam]}
+  - {id: domain.banking.onboarding, scheme: domain, parent: domain.banking, label: Customer onboarding, definition: "Taking a new customer from application to a working account.", synonyms: [onboarding, new customer, application form]}
+  - {id: domain.lending, scheme: domain, parent: domain.bfsi, label: Lending, definition: "Granting and managing loans.", synonyms: [loan, lending, credit, borrower]}
+  - {id: domain.lending.mortgage, scheme: domain, parent: domain.lending, label: Mortgages, definition: "Loans secured on residential property.", synonyms: [mortgage, home loan, remortgage, loan to value]}
+  - {id: domain.lending.vehicle_finance, scheme: domain, parent: domain.lending, label: Vehicle finance, definition: "Loans, hire purchase and leases for cars and vehicles.", synonyms: [car finance, auto loan, hire purchase, vehicle lease]}
+  - {id: domain.lending.personal_loans, scheme: domain, parent: domain.lending, label: Personal loans, definition: "Unsecured consumer loans.", synonyms: [personal loan, unsecured loan, consumer credit]}
+  - {id: domain.lending.sme_lending, scheme: domain, parent: domain.lending, label: Business lending, definition: "Loans and credit lines for small and medium businesses.", synonyms: [sme loan, business loan, working capital, credit line]}
+  - {id: domain.lending.collections, scheme: domain, parent: domain.lending, label: Collections, definition: "Recovering overdue payments and managing arrears.", synonyms: [collections, arrears, debt recovery, delinquency]}
+  - {id: domain.lending.credit_decisioning, scheme: domain, parent: domain.lending, label: Credit decisioning, definition: "Assessing applications and deciding whether and how much to lend.", synonyms: [credit decision, affordability, credit score, underwriting a loan]}
+  - {id: domain.insurance, scheme: domain, parent: domain.bfsi, label: Insurance, definition: "Pricing, selling and servicing insurance policies.", synonyms: [insurance, policy, premium, insurer]}
+  - {id: domain.insurance.underwriting, scheme: domain, parent: domain.insurance, label: Underwriting, definition: "Assessing risk and setting the terms and price of cover.", synonyms: [underwriting, risk assessment, quote]}
+  - {id: domain.insurance.claims, scheme: domain, parent: domain.insurance, label: Claims, definition: "Receiving, assessing and settling insurance claims.", synonyms: [claim, first notice of loss, fnol, settlement]}
+  - {id: domain.insurance.policy_servicing, scheme: domain, parent: domain.insurance, label: Policy servicing, definition: "Renewals, changes and cancellations of policies.", synonyms: [renewal, policy change, cancellation, endorsement]}
+  - {id: domain.insurance.life, scheme: domain, parent: domain.insurance, label: Life insurance, definition: "Life, critical-illness and income-protection cover.", synonyms: [life insurance, life policy, life cover, death benefit, beneficiary]}
+  - {id: domain.capital_markets, scheme: domain, parent: domain.bfsi, label: Capital markets, definition: "Trading, research and settlement of securities.", synonyms: [capital markets, securities, trading desk, investment bank]}
+  - {id: domain.capital_markets.trading, scheme: domain, parent: domain.capital_markets, label: Trading, definition: "Executing orders in securities and derivatives.", synonyms: [trade, order execution, equities, derivatives]}
+  - {id: domain.capital_markets.research, scheme: domain, parent: domain.capital_markets, label: Research, definition: "Analysing companies and markets for investment decisions.", synonyms: [equity research, analyst report, market research]}
+  - {id: domain.capital_markets.post_trade, scheme: domain, parent: domain.capital_markets, label: Post-trade, definition: "Clearing, settlement and trade reporting.", synonyms: [settlement, clearing, trade reporting]}
+  - {id: domain.payments, scheme: domain, parent: domain.bfsi, label: Payments, definition: "Moving money between parties.", synonyms: [payment, transfer, remittance, payment processing]}
+  - {id: domain.payments.transfers, scheme: domain, parent: domain.payments, label: Transfers, definition: "Domestic and cross-border money transfers.", synonyms: [wire transfer, bank transfer, sepa, swift]}
+  - {id: domain.payments.merchant_acquiring, scheme: domain, parent: domain.payments, label: Merchant acquiring, definition: "Accepting card payments on behalf of merchants.", synonyms: [merchant, acquiring, pos, payment gateway]}
+  - {id: domain.payments.reconciliation, scheme: domain, parent: domain.payments, label: Payment reconciliation, definition: "Matching payments to invoices, statements and ledgers.", synonyms: [reconciliation, payment matching, settlement report]}
+  - {id: domain.wealth, scheme: domain, parent: domain.bfsi, label: Wealth management, definition: "Advice and portfolio services for investors.", synonyms: [wealth, investment advice, private banking]}
+  - {id: domain.wealth.advisory, scheme: domain, parent: domain.wealth, label: Advisory, definition: "Financial advice and suitability.", synonyms: [financial advice, suitability, adviser]}
+  - {id: domain.wealth.portfolio_management, scheme: domain, parent: domain.wealth, label: Portfolio management, definition: "Building and rebalancing investment portfolios.", synonyms: [portfolio, rebalancing, asset allocation]}
+  - {id: domain.wealth.retirement, scheme: domain, parent: domain.wealth, label: Retirement, definition: "Pensions and retirement planning.", synonyms: [pension, retirement, annuity]}
+
+  # ================================================================ healthcare
+  - {id: domain.healthcare.clinical, scheme: domain, parent: domain.healthcare, label: Clinical care, definition: "Diagnosis, treatment and clinical documentation.", synonyms: [clinical, diagnosis, treatment, clinical notes, triage]}
+  - {id: domain.healthcare.claims_billing, scheme: domain, parent: domain.healthcare, label: Claims & billing, definition: "Coding, billing and payer claims for care delivered.", synonyms: [medical billing, medical coding, prior authorization, health claim]}
+  - {id: domain.healthcare.patient_access, scheme: domain, parent: domain.healthcare, label: Patient access, definition: "Registration, scheduling and referrals.", synonyms: [appointment, scheduling, referral, patient registration]}
+  - {id: domain.healthcare.pharmacy, scheme: domain, parent: domain.healthcare, label: Pharmacy, definition: "Prescriptions, dispensing and medication management.", synonyms: [pharmacy, prescription, medication, drug interaction]}
+
+  # ================================================================ technology
+  - {id: domain.technology.security, scheme: domain, parent: domain.technology, label: Security, definition: "Protecting systems and data: detection, response and vulnerability management.", synonyms: [cybersecurity, security incident, vulnerability, soc, threat]}
+  - {id: domain.technology.devops, scheme: domain, parent: domain.technology, label: DevOps & SRE, definition: "Building, deploying and operating software.", synonyms: [devops, deployment, incident, sre, ci cd]}
+  - {id: domain.technology.product, scheme: domain, parent: domain.technology, label: Product management, definition: "Deciding what to build and tracking feedback.", synonyms: [product management, roadmap, feature request, user feedback]}
+  - {id: domain.technology.data, scheme: domain, parent: domain.technology, label: Data & analytics, definition: "Data pipelines, reporting and analytics.", synonyms: [data pipeline, analytics, dashboard, etl]}
+
+  # ================================================================ retail
+  - {id: domain.retail.order_management, scheme: domain, parent: domain.retail, label: Order management, definition: "Taking, fulfilling and tracking customer orders.", synonyms: [order, order status, fulfilment, fulfillment]}
+  - {id: domain.retail.ecommerce, scheme: domain, parent: domain.retail, label: E-commerce, definition: "Online storefronts, catalogues and checkout.", synonyms: [online store, product listing, checkout, cart]}
+  - {id: domain.retail.merchandising, scheme: domain, parent: domain.retail, label: Merchandising, definition: "Assortment, pricing and promotions.", synonyms: [merchandising, pricing, promotion, assortment]}
+  - {id: domain.retail.returns, scheme: domain, parent: domain.retail, label: Returns, definition: "Handling returns, refunds and exchanges.", synonyms: [return, refund, exchange, rma]}
+
+  # ================================================================ manufacturing
+  - {id: domain.manufacturing.quality, scheme: domain, parent: domain.manufacturing, label: Quality, definition: "Inspection, non-conformance and corrective action.", synonyms: [quality control, defect, non-conformance, capa, inspection]}
+  - {id: domain.manufacturing.supply_planning, scheme: domain, parent: domain.manufacturing, label: Supply planning, definition: "Demand, materials and production planning.", synonyms: [mrp, production planning, demand forecast, bill of materials]}
+  - {id: domain.manufacturing.maintenance, scheme: domain, parent: domain.manufacturing, label: Maintenance, definition: "Keeping equipment running: preventive and predictive maintenance.", synonyms: [maintenance, work order, downtime, predictive maintenance]}
+
+  # ================================================================ energy
+  - {id: domain.energy.metering, scheme: domain, parent: domain.energy, label: Metering, definition: "Meter readings, smart meters and consumption data.", synonyms: [meter reading, smart meter, consumption]}
+  - {id: domain.energy.grid_operations, scheme: domain, parent: domain.energy, label: Grid operations, definition: "Operating transmission and distribution networks.", synonyms: [grid, outage, network operations, substation]}
+  - {id: domain.energy.energy_trading, scheme: domain, parent: domain.energy, label: Energy trading, definition: "Buying and selling power and gas.", synonyms: [energy trading, power purchase, wholesale energy]}
+
+  # ================================================================ public sector
+  - {id: domain.public_sector.benefits, scheme: domain, parent: domain.public_sector, label: Benefits, definition: "Assessing and paying social benefits.", synonyms: [benefits, welfare, eligibility, entitlement]}
+  - {id: domain.public_sector.permits, scheme: domain, parent: domain.public_sector, label: Permits & licensing, definition: "Applications for permits, licences and planning consent.", synonyms: [permit, licence, license, planning application]}
+  - {id: domain.public_sector.tax, scheme: domain, parent: domain.public_sector, label: Tax administration, definition: "Tax returns, assessments and collection.", synonyms: [tax return, tax assessment, revenue authority]}
+
+  # ================================================================ telecom & media
+  - {id: domain.telecom.subscriptions, scheme: domain, parent: domain.telecom, label: Subscriptions, definition: "Plans, upgrades, billing and churn for subscribers.", synonyms: [subscription, plan upgrade, churn, telecom billing]}
+  - {id: domain.telecom.network_operations, scheme: domain, parent: domain.telecom, label: Network operations, definition: "Monitoring and fixing the network.", synonyms: [network outage, noc, coverage, fault ticket]}
+  - {id: domain.content, scheme: domain, parent: domain.telecom, label: Content & media, definition: "Producing, publishing and licensing media content.", synonyms: ["!editorial content", "!content publishing", "!media content", "!streaming catalogue"]}
+
+  # ================================================================ logistics
+  - {id: domain.logistics.last_mile, scheme: domain, parent: domain.logistics, label: Last-mile delivery, definition: "Delivering parcels to the final address.", synonyms: [last mile, parcel delivery, failed delivery, proof of delivery]}
+  - {id: domain.logistics.freight, scheme: domain, parent: domain.logistics, label: Freight, definition: "Moving cargo by road, sea, rail and air.", synonyms: [freight, shipment, bill of lading, customs]}
+  - {id: domain.logistics.warehousing, scheme: domain, parent: domain.logistics, label: Warehousing, definition: "Storing, picking and packing goods.", synonyms: [warehouse, inventory, picking, stock count]}
+
+  # ================================================================ real estate
+  - {id: domain.real_estate.property_management, scheme: domain, parent: domain.real_estate, label: Property management, definition: "Running let property: rent, repairs and tenants.", synonyms: [property management, maintenance request, rent collection]}
+  - {id: domain.real_estate.leasing, scheme: domain, parent: domain.real_estate, label: Leasing, definition: "Marketing units and agreeing leases.", synonyms: [lease, tenancy agreement, letting]}
+
+  # ================================================================ travel
+  - {id: domain.travel.bookings, scheme: domain, parent: domain.travel, label: Bookings, definition: "Reservations, changes and cancellations.", synonyms: [reservation, booking change, cancellation, itinerary]}
+  - {id: domain.travel.loyalty, scheme: domain, parent: domain.travel, label: Loyalty, definition: "Loyalty programmes, points and status.", synonyms: [loyalty, frequent flyer, points, rewards]}
+
+  # ================================================================ education
+  - {id: domain.education.admissions, scheme: domain, parent: domain.education, label: Admissions, definition: "Applications, offers and enrolment.", synonyms: [admissions, enrolment, enrollment, application review]}
+  - {id: domain.education.learning, scheme: domain, parent: domain.education, label: Teaching & learning, definition: "Courses, assessment and student support.", synonyms: [course, grading, coursework, tutoring]}
+
+  # ================================================================ cross-functional
+  - {id: domain.customer_support, scheme: domain, parent: domain.cross_functional, label: Customer support, definition: "Answering customer questions and resolving complaints.", synonyms: [customer support, helpdesk, complaint, ticket, customer service]}
+  - {id: domain.legal, scheme: domain, parent: domain.cross_functional, label: Legal, definition: "Contracts, disputes and legal advice.", synonyms: [legal, lawyer, counsel]}
+  - {id: domain.legal.contracts, scheme: domain, parent: domain.legal, label: Contracts, definition: "Drafting, reviewing and managing contracts.", synonyms: [contract review, nda, clause, agreement]}
+  - {id: domain.compliance, scheme: domain, parent: domain.cross_functional, label: Compliance, definition: "Meeting regulatory and policy obligations.", synonyms: [compliance, regulatory, audit, policy breach]}
+  - {id: domain.hr, scheme: domain, parent: domain.cross_functional, label: Human resources, definition: "Hiring, onboarding and managing employees.", synonyms: [hr, recruiting, hiring, employee onboarding, payroll]}
+  - {id: domain.finance_ops, scheme: domain, parent: domain.cross_functional, label: Finance operations, definition: "Accounts payable and receivable, expenses and close.", synonyms: [accounts payable, invoice, expense report, month end close]}
+  - {id: domain.marketing, scheme: domain, parent: domain.cross_functional, label: Marketing, definition: "Campaigns, content and lead generation.", synonyms: [marketing, campaign, lead generation, newsletter]}
+  - {id: domain.procurement, scheme: domain, parent: domain.cross_functional, label: Procurement, definition: "Buying goods and services and managing suppliers.", synonyms: [procurement, purchase order, supplier, vendor onboarding, rfp]}
+  - {id: domain.sales, scheme: domain, parent: domain.cross_functional, label: Sales, definition: "Pipeline, proposals and closing deals.", synonyms: [sales, crm, opportunity, proposal, quote to cash]}
+  - {id: domain.internal, scheme: domain, parent: domain.cross_functional, label: Internal operations, definition: "Tools and operations for the organisation itself.", synonyms: ["!internal tooling", "!platform operations"]}

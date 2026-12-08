@@ -1,0 +1,348 @@
+{
+  "template_version": "3.0",
+  "process": {
+    "id": "kyc_customer_onboarding",
+    "name": "KYC and customer onboarding",
+    "level": "process",
+    "description": "Retail customer onboarding: identity verification, screening, risk rating, due diligence and account opening."
+  },
+  "classification": {
+    "industry": "Banking, financial services & insurance",
+    "domain": "Retail banking",
+    "subdomain": "Customer onboarding",
+    "process": "KYC and customer onboarding"
+  },
+  "objective": "Open accounts only for customers whose identity is verified, who are screened against sanctions and adverse media, and whose risk is rated and, where high, investigated, without tipping off anyone under suspicion.",
+  "scope": {
+    "in_scope": ["Retail current and savings accounts", "Individual applicants resident in supported countries", "Online and branch-assisted applications"],
+    "out_of_scope": ["Business and corporate accounts", "Periodic review of existing customers", "Transaction monitoring"]
+  },
+  "triggers": [
+    {"id": "application_started", "type": "user_request", "description": "A prospective customer submits the online application form."},
+    {"id": "branch_referral", "type": "event", "description": "A branch colleague submits an assisted application on the customer's behalf."}
+  ],
+  "actors": [
+    {"id": "applicant", "name": "Applicant", "type": "external", "role": "Applies for the account and supplies identity evidence."},
+    {"id": "onboarding_agent", "name": "Onboarding agent", "type": "agent", "role": "Verifies documents and gathers due diligence evidence."},
+    {"id": "onboarding_platform", "name": "Onboarding platform", "type": "system", "role": "Captures applications, runs screening and rules, and sends communications."},
+    {"id": "kyc_analyst", "name": "KYC analyst", "type": "human", "role": "Reviews referred and high-risk cases."},
+    {"id": "mlro", "name": "Money laundering reporting officer", "type": "human", "role": "Decides suspicion referrals and any report to the authorities."},
+    {"id": "senior_manager", "name": "Senior manager", "type": "human", "role": "Approves relationships with politically exposed persons."}
+  ],
+  "stages": [
+    {
+      "id": "application_capture",
+      "name": "Application capture",
+      "purpose": "Capture the applicant's personal details, identity document images and a selfie.",
+      "actor_type": "system",
+      "actor": "onboarding_platform",
+      "execution": "connector",
+      "inputs": ["application_form", "identity_document_images", "selfie"],
+      "outputs": ["application"],
+      "controls": ["pii_masking"],
+      "uses": ["portal_connector", "onboarding_portal"]
+    },
+    {
+      "id": "document_verification",
+      "name": "Document verification",
+      "purpose": "Check the identity document is authentic and matches the selfie and the declared details.",
+      "actor_type": "agent",
+      "actor": "onboarding_agent",
+      "execution": "agent",
+      "inputs": ["application"],
+      "outputs": ["verification_result"],
+      "depends_on": ["application_capture"],
+      "controls": ["cdd_identity_verified", "provider_timeouts", "pii_masking", "biometric_deletion"],
+      "uses": ["idv_connector"],
+      "decision": {
+        "question": "Is the document authentic and does the face match?",
+        "outcomes": [
+          {"label": "verified", "condition": "The document passes authenticity checks and face_match >= 0.90.", "next_stage": "screening"},
+          {"label": "refer", "condition": "The document passes but face_match < 0.90, or the declared details differ from the document.", "next_stage": "kyc_review"},
+          {"label": "rejected", "condition": "The document fails authenticity checks or is expired.", "next_stage": "notify_applicant"}
+        ]
+      }
+    },
+    {
+      "id": "screening",
+      "name": "Sanctions, PEP and adverse media screening",
+      "purpose": "Screen the applicant against sanctions, PEP and adverse media lists.",
+      "actor_type": "system",
+      "actor": "onboarding_platform",
+      "execution": "connector",
+      "inputs": ["application", "verification_result"],
+      "outputs": ["screening_result"],
+      "depends_on": ["document_verification"],
+      "controls": ["sanctions_screening_before_opening", "sanctions_no_auto_clear", "provider_timeouts", "list_freshness"],
+      "uses": ["screening_connector"],
+      "decision": {
+        "question": "Did screening raise a sanctions or adverse media alert?",
+        "outcomes": [
+          {"label": "alert", "condition": "Any sanctions match score >= 85, or an adverse media alert.", "next_stage": "kyc_review"},
+          {"label": "clear", "condition": "No sanctions match score >= 85 and no adverse media alert.", "next_stage": "risk_rating"}
+        ]
+      }
+    },
+    {
+      "id": "risk_rating",
+      "name": "Customer risk rating",
+      "purpose": "Score customer risk from country, product, occupation, PEP status and screening results.",
+      "actor_type": "system",
+      "actor": "onboarding_platform",
+      "execution": "rule",
+      "inputs": ["application", "screening_result"],
+      "outputs": ["risk_assessment", "kyc_decision"],
+      "depends_on": ["screening"],
+      "controls": ["risk_rating_documented"],
+      "decision": {
+        "question": "Does the customer need enhanced due diligence?",
+        "outcomes": [
+          {"label": "enhanced", "condition": "risk_score >= 70, or the applicant is a PEP, or the country risk is high.", "next_stage": "enhanced_due_diligence"},
+          {"label": "standard", "condition": "risk_score < 70, not a PEP and country risk not high; kyc_decision is approve.", "next_stage": "account_opening"}
+        ]
+      }
+    },
+    {
+      "id": "enhanced_due_diligence",
+      "name": "Enhanced due diligence",
+      "purpose": "Gather and summarise source of funds and source of wealth evidence for high-risk customers.",
+      "actor_type": "agent",
+      "actor": "onboarding_agent",
+      "execution": "agent",
+      "inputs": ["application", "risk_assessment"],
+      "outputs": ["edd_report"],
+      "controls": ["edd_for_high_risk", "structured_output"],
+      "uses": ["case_connector"],
+      "decision": {
+        "question": "Is source of funds and source of wealth evidenced?",
+        "outcomes": [
+          {"label": "evidence_complete", "condition": "Every required source of funds and wealth item is evidenced.", "next_stage": "kyc_review"},
+          {"label": "evidence_missing", "condition": "The applicant has not supplied the requested evidence within 14 days.", "next_stage": "notify_applicant"}
+        ]
+      }
+    },
+    {
+      "id": "kyc_review",
+      "name": "KYC analyst review",
+      "purpose": "A KYC analyst reviews referred, alerted and high-risk cases and records the KYC decision.",
+      "actor_type": "human",
+      "actor": "kyc_analyst",
+      "execution": "human",
+      "is_oversight_point": true,
+      "inputs": ["application", "verification_result", "screening_result", "risk_assessment", "edd_report"],
+      "outputs": ["kyc_decision"],
+      "controls": ["sanctions_no_auto_clear", "pep_senior_approval"],
+      "uses": ["case_connector"],
+      "decision": {
+        "question": "What does the analyst decide?",
+        "outcomes": [
+          {"label": "approve", "condition": "Identity is confirmed, alerts are false positives and, for a PEP, a senior manager has approved.", "next_stage": "account_opening"},
+          {"label": "decline", "condition": "Identity cannot be confirmed or the risk is outside appetite, with no suspicion.", "next_stage": "notify_applicant"},
+          {"label": "suspicion", "condition": "The analyst suspects money laundering or terrorist financing.", "next_stage": "mlro_referral"}
+        ]
+      }
+    },
+    {
+      "id": "mlro_referral",
+      "name": "MLRO referral",
+      "purpose": "The MLRO decides a suspicion referral and whether to report it, and records the KYC decision.",
+      "actor_type": "human",
+      "actor": "mlro",
+      "execution": "human",
+      "is_oversight_point": true,
+      "inputs": ["application", "screening_result", "edd_report", "kyc_decision"],
+      "outputs": ["kyc_decision", "suspicious_activity_report"],
+      "controls": ["no_tipping_off"],
+      "uses": ["case_connector"],
+      "decision": {
+        "question": "Does the MLRO allow the relationship?",
+        "outcomes": [
+          {"label": "approve", "condition": "The suspicion is not substantiated and the risk is within appetite.", "next_stage": "account_opening"},
+          {"label": "exit", "condition": "The relationship is refused, whether or not a report is made.", "next_stage": "notify_applicant"}
+        ]
+      }
+    },
+    {
+      "id": "account_opening",
+      "name": "Account opening",
+      "purpose": "Create the customer and the account in core banking once a kyc_decision of approve exists.",
+      "actor_type": "system",
+      "actor": "onboarding_platform",
+      "execution": "connector",
+      "inputs": ["application", "kyc_decision"],
+      "outputs": ["account"],
+      "controls": ["record_retention", "idempotent_account_creation"],
+      "uses": ["core_banking_connector"]
+    },
+    {
+      "id": "welcome_communication",
+      "name": "Welcome communication",
+      "purpose": "Send the welcome pack and account details and record the customer in the CRM.",
+      "actor_type": "system",
+      "actor": "onboarding_platform",
+      "execution": "connector",
+      "inputs": ["account"],
+      "outputs": ["welcome_pack"],
+      "depends_on": ["account_opening"],
+      "uses": ["crm_connector"]
+    },
+    {
+      "id": "notify_applicant",
+      "name": "Notify applicant",
+      "purpose": "Tell the applicant the account cannot be opened, in neutral wording that never mentions screening or suspicion.",
+      "actor_type": "system",
+      "actor": "onboarding_platform",
+      "execution": "connector",
+      "inputs": ["application"],
+      "outputs": ["applicant_notice"],
+      "controls": ["no_tipping_off", "record_retention"],
+      "uses": ["crm_connector"]
+    }
+  ],
+  "controls": {
+    "business": [
+      {"id": "cdd_identity_verified", "description": "Every customer's identity is verified from a reliable, independent source before an account is opened.", "applies_to": ["document_verification"], "regulation": "fatf_r10"},
+      {"id": "sanctions_screening_before_opening", "description": "Every applicant is screened against current sanctions lists before an account is opened.", "applies_to": ["screening"], "regulation": "sanctions_regime"},
+      {"id": "sanctions_no_auto_clear", "description": "A sanctions alert is never cleared automatically; an analyst records the reason it is a false positive.", "applies_to": ["screening", "kyc_review"], "regulation": "sanctions_regime"},
+      {"id": "risk_rating_documented", "description": "Every customer receives a documented risk rating with its contributing factors.", "applies_to": ["risk_rating"], "regulation": "aml_regulation"},
+      {"id": "edd_for_high_risk", "description": "High-risk customers and PEPs undergo enhanced due diligence on source of funds and wealth.", "applies_to": ["enhanced_due_diligence"], "regulation": "aml_regulation"},
+      {"id": "pep_senior_approval", "description": "A relationship with a PEP requires senior management approval before opening.", "applies_to": ["kyc_review"], "regulation": "fatf_r10"},
+      {"id": "no_tipping_off", "description": "Nothing said to the applicant reveals a suspicion, referral or report.", "applies_to": ["mlro_referral", "notify_applicant"], "regulation": "aml_regulation"},
+      {"id": "record_retention", "description": "CDD records are kept for five years after the relationship ends or the application is refused.", "applies_to": ["account_opening", "notify_applicant"], "regulation": "aml_regulation"}
+    ],
+    "technical": [
+      {"id": "provider_timeouts", "description": "Verification and screening calls time out after 15 seconds and retry twice before referral.", "applies_to": ["document_verification", "screening"]},
+      {"id": "list_freshness", "description": "Screening uses lists updated within the last 24 hours.", "applies_to": ["screening"]},
+      {"id": "structured_output", "description": "The due diligence summary is produced against a fixed JSON schema.", "applies_to": ["enhanced_due_diligence"]},
+      {"id": "pii_masking", "description": "Personal data and document numbers are masked in logs and traces.", "applies_to": ["application_capture", "document_verification"]},
+      {"id": "biometric_deletion", "description": "Selfie and face templates are deleted within 30 days of the verification result.", "applies_to": ["document_verification"], "regulation": "data_protection"},
+      {"id": "idempotent_account_creation", "description": "Account creation is idempotent on the application id.", "applies_to": ["account_opening"]}
+    ]
+  },
+  "exceptions": [
+    {"id": "provider_outage", "description": "The verification or screening provider is unavailable after retries.", "applies_to": ["document_verification", "screening"], "handling": "Hold the application and resume when the provider recovers; never skip the check.", "escalate_to": "kyc_analyst"},
+    {"id": "duplicate_applicant", "description": "The applicant already holds or recently applied for an account.", "applies_to": ["application_capture"], "handling": "Link to the existing customer record and refer for review.", "escalate_to": "kyc_analyst"},
+    {"id": "edd_evidence_overdue", "description": "Requested due diligence evidence is not received within 14 days.", "applies_to": ["enhanced_due_diligence"], "handling": "Close the application with a neutral notice.", "escalate_to": "kyc_analyst"}
+  ],
+  "risks": [
+    {"id": "sanctions_breach", "description": "An account is opened for a sanctioned person.", "likelihood": "low", "impact": "high", "mitigation": "Screening before opening and no automatic clearing of alerts.", "applies_to": ["screening", "kyc_review"]},
+    {"id": "identity_fraud", "description": "An account is opened with a forged or stolen identity.", "likelihood": "medium", "impact": "high", "mitigation": "Document authenticity and face-match checks with referral below threshold.", "applies_to": ["document_verification"]},
+    {"id": "tipping_off", "description": "The applicant learns of a suspicion or report.", "likelihood": "low", "impact": "high", "mitigation": "Neutral notice wording and MLRO-only access to referrals.", "applies_to": ["mlro_referral", "notify_applicant"]},
+    {"id": "excessive_false_positives", "description": "Over-sensitive screening sends too many cases to review.", "likelihood": "medium", "impact": "medium", "mitigation": "Tune match thresholds and monitor the false positive rate.", "applies_to": ["screening"]}
+  ],
+  "regulations": [
+    {"id": "fatf_r10", "name": "FATF Recommendation 10: Customer due diligence", "requirement": "Identify and verify customers, understand the purpose of the relationship and apply enhanced measures to higher risks.", "jurisdiction": "International"},
+    {"id": "aml_regulation", "name": "Anti-money laundering regulation", "requirement": "Apply risk-based due diligence, keep records and report suspicion without tipping off.", "jurisdiction": "Generic"},
+    {"id": "sanctions_regime", "name": "Financial sanctions regime", "requirement": "Do not make funds or services available to designated persons.", "jurisdiction": "Generic"},
+    {"id": "data_protection", "name": "Data protection law", "requirement": "Process personal and biometric data lawfully, minimally and for no longer than needed.", "jurisdiction": "Generic"}
+  ],
+  "data_entities": [
+    {"name": "application", "description": "Applicant details, document images and selfie.", "classification": "pii", "fields": ["full_name", "date_of_birth", "address", "nationality", "occupation", "document_images", "selfie"], "produced_by": ["application_capture"]},
+    {"name": "verification_result", "description": "Document authenticity and face match outcome.", "classification": "pii", "fields": ["document_authentic", "face_match", "document_expiry", "provider_reference"], "produced_by": ["document_verification"]},
+    {"name": "screening_result", "description": "Sanctions, PEP and adverse media hits.", "classification": "pii", "fields": ["sanctions_hits", "max_match_score", "is_pep", "adverse_media_alert", "list_versions"], "produced_by": ["screening"]},
+    {"name": "risk_assessment", "description": "The customer risk score and its factors.", "classification": "internal", "fields": ["risk_score", "country_risk", "factors", "rating"], "produced_by": ["risk_rating"]},
+    {"name": "edd_report", "description": "Summary of source of funds and wealth evidence.", "classification": "financial", "fields": ["source_of_funds", "source_of_wealth", "evidence_items", "gaps"], "produced_by": ["enhanced_due_diligence"]},
+    {"name": "kyc_decision", "description": "The KYC outcome, who decided it and why.", "classification": "internal", "fields": ["outcome", "decided_by", "reasons", "senior_approval_reference"], "produced_by": ["risk_rating", "kyc_review", "mlro_referral"]},
+    {"name": "suspicious_activity_report", "description": "The MLRO's record of a suspicion and any report made.", "classification": "pii", "fields": ["grounds", "reported", "report_reference"], "produced_by": ["mlro_referral"]},
+    {"name": "account", "description": "The opened customer and account.", "classification": "financial", "fields": ["customer_id", "account_number", "product", "opened_at"], "produced_by": ["account_opening"]},
+    {"name": "welcome_pack", "description": "Welcome message and account details sent to the customer.", "classification": "pii", "fields": ["channel", "sent_at"], "produced_by": ["welcome_communication"]},
+    {"name": "applicant_notice", "description": "Neutral notice that the account cannot be opened.", "classification": "pii", "fields": ["channel", "template_id", "sent_at"], "produced_by": ["notify_applicant"]}
+  ],
+  "kpis": {
+    "business": [
+      {"name": "Time to open", "target": "< 10 minutes for straight-through cases", "description": "Application start to account opened.", "applies_to": ["application_capture", "account_opening"]},
+      {"name": "Straight-through rate", "target": ">= 75%", "description": "Share of applications opened without human review.", "applies_to": ["risk_rating"]},
+      {"name": "Screening false positive rate", "target": "< 5%", "description": "Share of screening alerts cleared as false positives.", "applies_to": ["screening", "kyc_review"]},
+      {"name": "EDD turnaround", "target": "< 5 working days", "applies_to": ["enhanced_due_diligence", "kyc_review"]},
+      {"name": "Application abandonment rate", "target": "< 15%", "applies_to": ["application_capture", "document_verification"]}
+    ],
+    "technical": [
+      {"name": "Verification latency p95", "target": "< 20 seconds", "applies_to": ["document_verification"]},
+      {"name": "Screening availability", "target": ">= 99.9%", "applies_to": ["screening"]},
+      {"name": "List update lag", "target": "< 24 hours", "applies_to": ["screening"]},
+      {"name": "Structured output failure rate", "target": "< 0.5%", "applies_to": ["enhanced_due_diligence"]}
+    ]
+  },
+  "glossary": [
+    {"term": "CDD", "definition": "Customer due diligence: identifying and verifying a customer and understanding the relationship."},
+    {"term": "EDD", "definition": "Enhanced due diligence: additional checks, such as source of funds and wealth, for higher-risk customers."},
+    {"term": "PEP", "definition": "Politically exposed person: someone entrusted with a prominent public function, or their family and close associates."},
+    {"term": "MLRO", "definition": "Money laundering reporting officer: the person who decides whether to report suspicion to the authorities."},
+    {"term": "Tipping off", "definition": "Telling someone, directly or by implication, that a suspicion has been raised or reported."},
+    {"term": "Face match", "definition": "The similarity score between the selfie and the document photo, from 0 to 1. Below 0.90 refers."}
+  ],
+  "recommendation": {
+    "id": "rec_kyc_onboarding",
+    "pain_point": "Manual document checks and screening reviews make onboarding slow and inconsistent.",
+    "description": "Automate verification, screening and risk rating, use an agent to prepare due diligence, and keep analysts and the MLRO for judgement.",
+    "benefits": ["Faster account opening", "Consistent risk rating", "Analyst time focused on real alerts"],
+    "assumptions": ["Verification and screening vendors expose APIs", "The risk methodology is approved and documented"]
+  },
+  "intervention": {
+    "implementation_type": "agentic_workflow",
+    "category": "automation",
+    "mode": "straight_through_with_review",
+    "description": "A workflow of connector and rule steps with two agent steps and three human review points."
+  },
+  "evidence": {"source": "Illustrative example built for the template", "type": "internal_analysis", "confidence": "medium"},
+  "value": {
+    "metrics_impacted": ["Time to open", "Straight-through rate", "Screening false positive rate"],
+    "expected_benefits": ["Most low-risk customers opened in minutes", "Fewer abandoned applications"],
+    "estimate": "Illustrative only"
+  },
+  "feasibility": {"rating": "medium", "notes": "Depends on vendor APIs and an approved risk methodology."},
+  "execution_profile": {
+    "workflow_determinism": "variable_steps",
+    "interaction_mode": "autonomous",
+    "trigger": {"type": "user_request", "description": "The applicant submits the online application."},
+    "task_horizon": "multi_day",
+    "input_variability": "mixed_formats",
+    "memory_need": "case",
+    "volume": "About 2,000 applications a day",
+    "latency": "Minutes for straight-through cases; days for due diligence"
+  },
+  "integrations": {
+    "systems": [
+      {"id": "onboarding_portal", "name": "Onboarding portal", "access": "read", "description": "Online application capture."},
+      {"id": "core_banking", "name": "Core banking", "access": "write", "description": "Customer and account records."},
+      {"id": "case_management", "name": "Case management", "access": "read_write", "description": "Review, due diligence and MLRO cases."},
+      {"id": "crm", "name": "CRM", "access": "read_write", "description": "Customer contact records and communications."}
+    ],
+    "connectors": [
+      {"id": "portal_connector", "name": "Portal connector", "target": "onboarding_portal", "operations": ["get_application"], "requires_approval": false},
+      {"id": "idv_connector", "name": "Identity verification connector", "target": "identity_verification_vendor", "operations": ["verify_document", "match_face"], "requires_approval": false},
+      {"id": "screening_connector", "name": "Screening connector", "target": "screening_vendor", "operations": ["screen_person"], "requires_approval": false},
+      {"id": "core_banking_connector", "name": "Core banking connector", "target": "core_banking", "operations": ["create_customer", "open_account"], "requires_approval": false},
+      {"id": "case_connector", "name": "Case management connector", "target": "case_management", "operations": ["create_case", "update_case", "get_case"], "requires_approval": false},
+      {"id": "crm_connector", "name": "CRM connector", "target": "crm", "operations": ["upsert_contact", "log_communication"], "requires_approval": false}
+    ],
+    "third_party_services": [
+      {"id": "identity_verification_vendor", "name": "Identity verification vendor (placeholder)", "purpose": "Document authenticity and face matching."},
+      {"id": "screening_vendor", "name": "Screening vendor (placeholder)", "purpose": "Sanctions, PEP and adverse media lists."}
+    ]
+  },
+  "knowledge": {
+    "sources": [
+      {"name": "Customer risk methodology", "type": "policy", "location": "Document library: kyc-policy"},
+      {"name": "Acceptable identity documents", "type": "checklist", "location": "Document library: kyc-policy"},
+      {"name": "Customer notice templates", "type": "templates", "location": "Document library: customer-comms"}
+    ]
+  },
+  "data": {"classification": "pii", "residency": "Region of the bank", "retention": "Five years after the relationship ends; biometric data 30 days"},
+  "agent_design": {
+    "primary_type": "task",
+    "patterns": ["tool_using_react", "reflective"],
+    "agents": [
+      {"name": "Document verification agent", "role": "Checks documents and face match through the verification connector and explains referrals."},
+      {"name": "Due diligence agent", "role": "Requests, reads and summarises source of funds and wealth evidence."}
+    ]
+  },
+  "governance": {
+    "action_authority": "write",
+    "reversibility": "correctable",
+    "human_oversight": {"model": "human_in_the_loop", "applies_to": "exceptions_only", "reviewer_role": "kyc_analyst", "threshold": "Every referral, alert and high-risk customer"},
+    "risk": {"rating": "high"},
+    "responsible_ai_controls": ["No automatic clearing of sanctions alerts", "Human decision for every high-risk customer", "Neutral customer wording", "Biometric data minimisation"]
+  },
+  "operations": {"owner": "Head of financial crime operations", "sla": "Straight-through cases in minutes; reviews within 2 working days", "volume": "About 2,000 applications a day"}
+}

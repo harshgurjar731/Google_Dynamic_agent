@@ -1,0 +1,58 @@
+# Production reverse proxy (Caddy) for deploy/docker-compose.yml; the deployed
+# equivalent of frontend-3's Vite dev proxy. SITE_ADDRESS is PUBLIC_HOST: a domain
+# name gets automatic HTTPS from Let's Encrypt (DNS must point at the VM's static IP
+# and the mdat-allow-web firewall rule must allow 80/443). ":80" serves plain HTTP.
+{$SITE_ADDRESS::80} {
+	encode gzip zstd
+
+	# Internal service routes (Tool Service -> backend) are never reachable from outside.
+	# Wrapped in handle (and excluded from @api below): Caddy orders `handle` before a bare
+	# `respond`, so a top-level respond alone would let @api proxy these paths.
+	handle /api/internal/* {
+		respond 404
+	}
+
+	# The API, with SSE neither buffered nor cut.
+	@api {
+		path /api /api/*
+		not path /api/internal/*
+	}
+	handle @api {
+		reverse_proxy backend:8000 {
+			flush_interval -1
+			transport http {
+				read_timeout 0
+			}
+		}
+	}
+
+	# Uploads: signed-in people only (the backend's session check runs first).
+	handle /uploads/* {
+		forward_auth backend:8000 {
+			uri /api/auth/check
+		}
+		reverse_proxy backend:8000
+	}
+
+	# Documents written by the Tool Service's create_document tool: signed-in people only.
+	handle /documents/* {
+		forward_auth backend:8000 {
+			uri /api/auth/check
+		}
+		reverse_proxy tool-service:9000
+	}
+
+	# /health: monitors and curl get the backend's JSON; a browser gets the frontend page.
+	@health_api {
+		path /health
+		not header Accept *text/html*
+	}
+	handle @health_api {
+		reverse_proxy backend:8000
+	}
+
+	# Everything else: the frontend (Nitro SSR).
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

@@ -1,0 +1,18 @@
+[Unit]
+Description=mdat platform (docker compose stack)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+# Never start the containers against an unmounted (empty) data disk.
+RequiresMountsFor=/srv/mdat
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/mdat
+ExecStart=/usr/bin/docker compose -f deploy/docker-compose.yml up -d
+ExecStop=/usr/bin/docker compose -f deploy/docker-compose.yml stop
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

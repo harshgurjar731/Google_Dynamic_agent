@@ -1,0 +1,113 @@
+{
+  "template_version": "2.0",
+  "classification": {
+    "industry": "Cross-functional",
+    "domain": "Finance operations",
+    "subdomain": "Accounts payable",
+    "process": "Invoice processing",
+    "subprocess": "Invoice extraction and verification"
+  },
+  "process": {
+    "id": "invoice_extraction_and_verification",
+    "name": "Invoice extraction and verification",
+    "level": "subprocess",
+    "parent_process": "invoice_processing",
+    "description": "Supplier invoices arrive by email as PDF or image files. Their header and line data are extracted, matched to the purchase order and goods receipt, and posted to the ERP once approved."
+  },
+  "objective": "Extract every supplier invoice accurately, match it to its purchase order and goods receipt, and post clean invoices to the ERP while routing exceptions to an AP clerk.",
+  "triggers": [
+    {"id": "invoice_received", "type": "document_arrival", "description": "A supplier invoice arrives in the AP mailbox."}
+  ],
+  "actors": [
+    {"id": "supplier", "name": "Supplier", "type": "external", "role": "Sends the invoice"},
+    {"id": "extraction_agent", "name": "Invoice extraction agent", "type": "agent", "role": "Extracts and checks invoice data"},
+    {"id": "ap_clerk", "name": "AP clerk", "type": "human", "role": "Reviews exceptions"},
+    {"id": "ap_manager", "name": "AP manager", "type": "human", "role": "Approves postings through the ERP connector"},
+    {"id": "erp", "name": "ERP", "type": "system", "role": "System of record for invoices and payments"}
+  ],
+  "stages": [
+    {"id": "receive", "name": "Receive invoice", "purpose": "Take the invoice file and the supplier details from the mailbox.",
+     "actor_type": "system", "execution": "activity", "outputs": ["invoice_file"], "uses": ["ap_mailbox"]},
+    {"id": "extract", "name": "Extract invoice data", "purpose": "Read the header (supplier, invoice number, date, PO number, bank account, totals) and the lines from the file.",
+     "actor_type": "agent", "actor": "extraction_agent", "execution": "agent", "inputs": ["invoice_file"], "outputs": ["invoice_data"],
+     "depends_on": ["receive"], "controls": ["mask_bank_details"], "uses": ["ocr_service"]},
+    {"id": "match", "name": "Three-way match", "purpose": "Compare the invoice with the purchase order and the goods receipt, check the bank account against the vendor master, and flag every difference.",
+     "actor_type": "system", "execution": "activity", "inputs": ["invoice_data"], "outputs": ["match_result"],
+     "depends_on": ["extract"], "controls": ["three_way_match", "bank_account_check"], "uses": ["erp"],
+     "decision": {"question": "Does the invoice match cleanly and stay under the review threshold?",
+                  "outcomes": [{"label": "clean", "condition": "No exception was raised", "next_stage": "approve_posting"},
+                               {"label": "exception", "condition": "Any exception was raised", "next_stage": "ap_review"}]}},
+    {"id": "ap_review", "name": "AP clerk review", "purpose": "An AP clerk resolves the exceptions: confirms or corrects the data, or rejects the invoice.",
+     "actor_type": "human", "actor": "ap_clerk", "execution": "human", "is_oversight_point": true,
+     "inputs": ["invoice_data", "match_result"], "outputs": ["reviewed_invoice"], "depends_on": ["match"]},
+    {"id": "approve_posting", "name": "Posting approval", "purpose": "The AP manager approves the posting the ERP connector will make.",
+     "actor_type": "human", "actor": "ap_manager", "execution": "human", "is_oversight_point": true,
+     "inputs": ["invoice_data"], "outputs": ["posting_approval"], "depends_on": ["match"], "controls": ["no_unreviewed_payment"]},
+    {"id": "post", "name": "Post to ERP", "purpose": "Post the approved invoice to the ERP for payment.",
+     "actor_type": "system", "execution": "connector", "inputs": ["invoice_data", "posting_approval"], "outputs": ["erp_document_number"],
+     "depends_on": ["approve_posting"], "uses": ["erp_posting"]}
+  ],
+  "data_entities": [
+    {"name": "invoice_data", "description": "Extracted invoice header and lines.", "classification": "financial",
+     "fields": ["supplier_name", "invoice_number", "invoice_date", "po_number", "currency", "net_amount", "tax_amount", "total_amount", "bank_account", "lines"],
+     "produced_by": ["extract"]},
+    {"name": "match_result", "description": "The three-way match outcome and its exceptions.", "classification": "internal",
+     "fields": ["matched", "exceptions"], "produced_by": ["match"]}
+  ],
+  "integrations": {
+    "systems": [
+      {"id": "erp", "name": "ERP", "access": "read", "description": "Purchase orders, goods receipts and the vendor master."},
+      {"id": "ap_mailbox", "name": "AP mailbox", "access": "read", "description": "Where suppliers send invoices."}
+    ],
+    "connectors": [
+      {"id": "erp_posting", "name": "ERP invoice posting", "target": "erp", "operations": ["post_invoice"], "requires_approval": true}
+    ],
+    "third_party_services": [
+      {"id": "ocr_service", "name": "Document OCR", "purpose": "Reads scanned and image invoices."}
+    ]
+  },
+  "controls": [
+    {"id": "three_way_match", "description": "Invoice, purchase order and goods receipt agree on quantities and amounts within 1%.", "mandatory": true, "applies_to": ["match"]},
+    {"id": "bank_account_check", "description": "The bank account on the invoice equals the one in the vendor master.", "mandatory": true, "applies_to": ["match"]},
+    {"id": "mask_bank_details", "description": "Bank account numbers are masked in logs and traces.", "mandatory": true, "applies_to": ["extract"]},
+    {"id": "no_unreviewed_payment", "description": "No invoice is posted for payment without a person's approval.", "mandatory": true, "applies_to": ["approve_posting"], "regulation": "Internal financial controls policy"}
+  ],
+  "exceptions": [
+    {"id": "high_value", "description": "The invoice total is over 10,000.", "applies_to": ["match"], "handling": "Route to AP clerk review.", "escalate_to": "ap_clerk"},
+    {"id": "po_mismatch", "description": "The invoice total differs from the purchase order total by more than 1%.", "applies_to": ["match"], "handling": "Route to AP clerk review.", "escalate_to": "ap_clerk"},
+    {"id": "partial_receipt", "description": "Fewer goods were received than invoiced.", "applies_to": ["match"], "handling": "Route to AP clerk review.", "escalate_to": "ap_clerk"},
+    {"id": "bank_account_changed", "description": "The bank account differs from the vendor master.", "applies_to": ["match"], "handling": "Route to AP clerk review; never post until the change is verified with the supplier.", "escalate_to": "ap_clerk"}
+  ],
+  "execution_profile": {
+    "workflow_determinism": "fixed_steps",
+    "interaction_mode": "autonomous",
+    "trigger": {"type": "document_arrival", "description": "An invoice arrives in the AP mailbox."},
+    "task_horizon": "few_steps",
+    "input_variability": "mixed_formats",
+    "memory_need": "case",
+    "volume": "About 4,000 invoices a month",
+    "latency": "Posted within one working day"
+  },
+  "governance": {
+    "action_authority": "write",
+    "reversibility": "financial_impact",
+    "human_oversight": {"model": "human_in_the_loop", "applies_to": "exceptions_only", "reviewer_role": "AP clerk",
+                        "threshold": "Any exception, or a total over 10,000"},
+    "risk": {"rating": "high"},
+    "responsible_ai_controls": ["Show the source region for every extracted field", "Log every correction an AP clerk makes"]
+  },
+  "intervention": {
+    "implementation_type": "agentic_workflow",
+    "category": "idp",
+    "mode": "Automate",
+    "description": "An extraction agent reads each invoice, a fixed workflow matches it, and people review the exceptions and approve the posting."
+  },
+  "kpis": [
+    {"name": "Touchless rate", "target": "70% of invoices need no AP clerk review", "applies_to": ["match"]},
+    {"name": "Field accuracy", "target": "99% of extracted header fields correct", "applies_to": ["extract"]},
+    {"name": "Cycle time", "target": "Posted within one working day", "applies_to": ["post"]}
+  ],
+  "regulations": [
+    {"id": "vat_invoice_rules", "name": "VAT invoice requirements", "requirement": "Keep the supplier's VAT number, the invoice date and the tax amount for every posted invoice.", "jurisdiction": "EU"}
+  ]
+}

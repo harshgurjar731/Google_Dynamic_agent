@@ -1,0 +1,12 @@
+[Unit]
+Description=mdat nightly backup to Cloud Storage
+After=docker.service mdat.service
+RequiresMountsFor=/srv/mdat
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mdat
+EnvironmentFile=/opt/mdat/deploy/.env
+ExecStart=/bin/bash deploy/gcp/backup.sh
+Nice=10
+IOSchedulingClass=idle

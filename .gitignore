@@ -1,0 +1,116 @@
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Tool caches
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# ---------------------------------------------------------------------------
+# Environments and secrets
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+
+# ---------------------------------------------------------------------------
+# Local state
+# ---------------------------------------------------------------------------
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+runtime_settings.json
+model_catalog.json
+
+# ---------------------------------------------------------------------------
+# Node
+# ---------------------------------------------------------------------------
+node_modules/
+frontend/dist/
+frontend/.cache/
+*.tsbuildinfo
+tsc_errors.txt
+.output/
+.wrangler/
+.open-next/
+
+# ---------------------------------------------------------------------------
+# Generated
+# ---------------------------------------------------------------------------
+tool-data/
+tool-service/dynamic_tools/*.py
+!tool-service/dynamic_tools/__init__.py
+backend/.generated_workflows/
+generated_workflows/__pycache__/
+generated_workflows/.worker_status.json
+generated_workflows/.worker_status.json.tmp
+
+# ---------------------------------------------------------------------------
+# Editors, OS, logs
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+logs/
+
+# ---------------------------------------------------------------------------
+# One-off scratch files
+# ---------------------------------------------------------------------------
+backend/test_endpoint.py
+backend/test_stream.py
+backend/tools.json
+backend/app/catalog/seed/backfill_review.json
+
+# ---------------------------------------------------------------------------
+# Demo video production
+# ---------------------------------------------------------------------------
+agentic-ai-demo-video/
+demo_video_recordings/
+VIDEO_MAKING_GUIDE.md
+
+# ---------------------------------------------------------------------------
+# Replication documentation folder (kept out of git)
+# ---------------------------------------------------------------------------
+replication

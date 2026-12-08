@@ -1,0 +1,45 @@
+# Backend Python dependencies (not a lock file: a fresh install may get newer versions).
+# Tested at build time (2026-12-02) with: see the "tested" comment block at the end.
+
+# API server
+fastapi[standard]
+uvicorn[standard]
+pydantic-settings
+python-dotenv
+
+# Google Cloud (only app/providers/ imports these)
+google-genai>=1.20
+google-auth>=2.30
+google-cloud-storage>=2.17
+google-cloud-documentai>=2.30
+google-cloud-speech>=2.27
+google-cloud-modelarmor>=0.2
+google-cloud-trace>=1.13
+google-cloud-logging>=3.10
+# Secret Manager is used by deploy scripts and verify_google_setup.py only.
+google-cloud-secret-manager>=2.20
+
+# Workflows on self-hosted Temporal (providers/temporal, the worker, generated modules)
+temporalio>=1.9,<2
+# MCP connectors (providers/google/connectors.py)
+mcp>=1.9
+# Provider ids (prefix + lower-case ULID)
+python-ulid>=2.7
+
+# Tracing (OTLP to Cloud Trace through the Telemetry API)
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http
+
+# HTTP
+httpx
+
+# Accounts and preflight
+argon2-cffi>=23.1   # password hashing
+jsonschema>=4.20    # preflight / schema validation
+
+# Misc
+paramiko            # SSH/SFTP remote servers; also brings cryptography (vault, remote-server secrets)
+sqlalchemy
+watchfiles
+neo4j
+pyyaml

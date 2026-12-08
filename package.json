@@ -1,0 +1,10 @@
+{
+  "name": "dynamic-agent-tools",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend-3 run dev",
+    "build": "npm --prefix frontend-3 run build",
+    "preview": "npm --prefix frontend-3 run preview",
+    "dev:legacy": "npm --prefix frontend run dev"
+  }
+}

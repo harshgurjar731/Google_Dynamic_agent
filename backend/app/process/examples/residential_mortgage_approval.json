@@ -1,0 +1,265 @@
+{
+  "template_version": "3.0",
+  "process": {
+    "id": "residential_mortgage_approval",
+    "name": "Residential mortgage approval",
+    "level": "process",
+    "description": "From a submitted application to a recorded decision and an offer or decline notice."
+  },
+  "classification": {
+    "industry": "Banking, financial services & insurance",
+    "domain": "Lending",
+    "subdomain": "Mortgages",
+    "process": "Residential mortgage approval"
+  },
+  "objective": "Decide whether to offer a residential mortgage to an applicant, consistently, fairly and within lending policy, and record why.",
+  "scope": {
+    "in_scope": ["First-charge residential purchase and remortgage applications", "Single and joint applicants"],
+    "out_of_scope": ["Buy-to-let and commercial lending", "Product switches for existing borrowers", "Valuation and conveyancing"]
+  },
+  "triggers": [
+    {"id": "application_submitted", "type": "event", "description": "An applicant submits a complete or partial application in the origination system."}
+  ],
+  "actors": [
+    {"id": "applicant", "name": "Applicant", "type": "external", "role": "Applies for the mortgage and supplies documents."},
+    {"id": "origination_system", "name": "Loan origination system", "type": "system", "role": "Holds the application and sends notices."},
+    {"id": "mortgage_agent", "name": "Mortgage assessment agent", "type": "agent", "role": "Checks completeness and identity evidence."},
+    {"id": "underwriter", "name": "Underwriter", "type": "human", "role": "Decides referred cases and owns the final record for them."}
+  ],
+  "stages": [
+    {
+      "id": "intake",
+      "name": "Application intake",
+      "purpose": "Capture the application and check it is in scope and has every required document.",
+      "actor_type": "agent",
+      "actor": "mortgage_agent",
+      "execution": "agent",
+      "inputs": ["application_form", "supporting_documents"],
+      "outputs": ["application"],
+      "controls": ["documents_complete", "pii_masking_in_logs"],
+      "uses": ["los_connector"],
+      "decision": {
+        "question": "Is the application in scope and complete?",
+        "outcomes": [
+          {"label": "out_of_scope", "condition": "The product or property type is in the out-of-scope list.", "next_stage": "return_to_applicant"},
+          {"label": "incomplete", "condition": "Any required document (proof of income, ID, bank statements) is missing or unreadable.", "next_stage": "return_to_applicant"},
+          {"label": "complete", "condition": "In scope and every required document is present and readable.", "next_stage": "identity_check"}
+        ]
+      }
+    },
+    {
+      "id": "identity_check",
+      "name": "Identity verification",
+      "purpose": "Verify each applicant's identity against the identity provider.",
+      "actor_type": "agent",
+      "actor": "mortgage_agent",
+      "execution": "connector",
+      "inputs": ["application"],
+      "outputs": ["identity_result"],
+      "depends_on": ["intake"],
+      "controls": ["identity_verified", "pii_masking_in_logs"],
+      "uses": ["idv_connector"],
+      "decision": {
+        "question": "Is every applicant's identity verified?",
+        "outcomes": [
+          {"label": "verified", "condition": "The provider returns a pass for every applicant.", "next_stage": "affordability"},
+          {"label": "not_verified", "condition": "Any applicant fails or cannot be matched.", "next_stage": "manual_review"}
+        ]
+      }
+    },
+    {
+      "id": "affordability",
+      "name": "Affordability assessment",
+      "purpose": "Calculate loan-to-value, debt-to-income and the stressed monthly surplus from the application and the credit file.",
+      "actor_type": "system",
+      "actor": "origination_system",
+      "execution": "activity",
+      "inputs": ["application", "identity_result"],
+      "outputs": ["affordability_result"],
+      "depends_on": ["identity_check"],
+      "controls": ["affordability_assessed", "bureau_timeout_retry"],
+      "uses": ["bureau_connector"]
+    },
+    {
+      "id": "decision",
+      "name": "Credit decision",
+      "purpose": "Apply the lending rules to the affordability result, in order: decline, then refer, else approve.",
+      "actor_type": "system",
+      "actor": "origination_system",
+      "execution": "activity",
+      "inputs": ["affordability_result"],
+      "outputs": ["decision_record"],
+      "depends_on": ["affordability"],
+      "controls": ["max_ltv", "deterministic_rules"],
+      "decision": {
+        "question": "Which lending rule does the application meet first?",
+        "outcomes": [
+          {"label": "decline", "condition": "LTV > 95, or stressed surplus < 0, or credit score < 560.", "next_stage": "communicate_decision"},
+          {"label": "refer", "condition": "LTV > 85, or DTI > 45, or surplus ratio < 10, or credit score < 640.", "next_stage": "manual_review"},
+          {"label": "approve", "condition": "No decline or refer rule applies.", "next_stage": "communicate_decision"}
+        ]
+      }
+    },
+    {
+      "id": "manual_review",
+      "name": "Manual underwriting review",
+      "purpose": "An underwriter reviews referred and unverified cases and records the decision with decided_by = underwriter.",
+      "actor_type": "human",
+      "actor": "underwriter",
+      "execution": "human",
+      "is_oversight_point": true,
+      "inputs": ["application", "identity_result", "affordability_result"],
+      "outputs": ["decision_record"],
+      "controls": ["referral_human_review"],
+      "decision": {
+        "question": "Does the underwriter approve the application?",
+        "outcomes": [
+          {"label": "approve", "condition": "The underwriter accepts the case with any stated conditions.", "next_stage": "communicate_decision"},
+          {"label": "decline", "condition": "The underwriter declines the case and records the reasons.", "next_stage": "communicate_decision"}
+        ]
+      }
+    },
+    {
+      "id": "communicate_decision",
+      "name": "Communicate decision",
+      "purpose": "Issue the offer, or a decline notice that states the main reasons, and close the case.",
+      "actor_type": "system",
+      "actor": "origination_system",
+      "execution": "connector",
+      "inputs": ["decision_record"],
+      "outputs": ["offer_or_notice"],
+      "controls": ["adverse_action_reasons", "idempotent_offer"],
+      "uses": ["los_connector"]
+    },
+    {
+      "id": "return_to_applicant",
+      "name": "Return to applicant",
+      "purpose": "Tell the applicant the application is out of scope or which documents are missing; a resubmission starts a new run.",
+      "actor_type": "system",
+      "actor": "origination_system",
+      "execution": "connector",
+      "inputs": ["application"],
+      "outputs": ["missing_documents_notice"],
+      "uses": ["los_connector"]
+    }
+  ],
+  "controls": {
+    "business": [
+      {"id": "documents_complete", "description": "No assessment starts until every required document is present and readable.", "applies_to": ["intake"]},
+      {"id": "identity_verified", "description": "Every applicant's identity is verified before affordability is assessed.", "applies_to": ["identity_check"], "regulation": "aml_cdd"},
+      {"id": "affordability_assessed", "description": "Affordability is assessed with a stressed interest rate before any offer.", "applies_to": ["affordability"], "regulation": "responsible_lending"},
+      {"id": "max_ltv", "description": "No application with a loan-to-value above 95% is approved.", "applies_to": ["decision"], "regulation": "responsible_lending"},
+      {"id": "referral_human_review", "description": "Every referred or unverified case is decided by a qualified underwriter.", "applies_to": ["manual_review"]},
+      {"id": "adverse_action_reasons", "description": "Every decline notice states the main reasons for the decision.", "applies_to": ["communicate_decision"], "regulation": "fair_lending"}
+    ],
+    "technical": [
+      {"id": "pii_masking_in_logs", "description": "Personal data is masked in logs and traces.", "applies_to": ["intake", "identity_check"]},
+      {"id": "bureau_timeout_retry", "description": "Credit bureau calls time out after 10 seconds and retry twice with backoff.", "applies_to": ["affordability"]},
+      {"id": "deterministic_rules", "description": "The decision rules run as code, not as a model prompt, and are versioned.", "applies_to": ["decision"]},
+      {"id": "idempotent_offer", "description": "Issuing an offer is idempotent on the application id.", "applies_to": ["communicate_decision"]}
+    ]
+  },
+  "exceptions": [
+    {"id": "bureau_unavailable", "description": "The credit bureau cannot be reached after retries.", "applies_to": ["affordability"], "handling": "Pause the case and retry within the hour.", "escalate_to": "underwriter"},
+    {"id": "conflicting_income_evidence", "description": "Declared income and bank statements disagree by more than 10%.", "applies_to": ["affordability", "manual_review"], "handling": "Refer the case for manual review.", "escalate_to": "underwriter"}
+  ],
+  "risks": [
+    {"id": "unaffordable_lending", "description": "A loan is approved that the applicant cannot afford.", "likelihood": "low", "impact": "high", "mitigation": "Stressed affordability and the LTV cap.", "applies_to": ["affordability", "decision"]},
+    {"id": "identity_fraud", "description": "An application is made in someone else's name.", "likelihood": "medium", "impact": "high", "mitigation": "Provider verification and manual review of failures.", "applies_to": ["identity_check", "manual_review"]}
+  ],
+  "regulations": [
+    {"id": "responsible_lending", "name": "Responsible lending rules", "requirement": "Lend only where the borrower can afford repayments, tested under stress.", "jurisdiction": "Generic"},
+    {"id": "aml_cdd", "name": "Customer due diligence", "requirement": "Verify the identity of every customer before entering a relationship.", "jurisdiction": "Generic"},
+    {"id": "fair_lending", "name": "Fair lending and adverse action notices", "requirement": "Do not discriminate, and give reasons when credit is declined.", "jurisdiction": "Generic"}
+  ],
+  "data_entities": [
+    {"name": "application", "description": "The submitted application with applicant, property and loan details.", "classification": "pii", "fields": ["applicant_ids", "property_value", "loan_amount", "term_years", "declared_income"], "produced_by": ["intake"]},
+    {"name": "identity_result", "description": "Per-applicant identity verification outcome.", "classification": "pii", "fields": ["applicant_id", "status", "provider_reference"], "produced_by": ["identity_check"]},
+    {"name": "affordability_result", "description": "Calculated affordability measures.", "classification": "financial", "fields": ["ltv", "dti", "stressed_surplus", "surplus_ratio", "credit_score"], "produced_by": ["affordability"]},
+    {"name": "decision_record", "description": "The decision, the rule or person that made it, and the reasons.", "classification": "financial", "fields": ["outcome", "rule_version", "reasons", "decided_by"], "produced_by": ["decision", "manual_review"]},
+    {"name": "offer_or_notice", "description": "The mortgage offer or the decline notice sent to the applicant.", "classification": "pii", "fields": ["type", "reference", "sent_at"], "produced_by": ["communicate_decision"]},
+    {"name": "missing_documents_notice", "description": "The notice listing what is out of scope or missing.", "classification": "pii", "fields": ["reason", "missing_documents", "sent_at"], "produced_by": ["return_to_applicant"]}
+  ],
+  "kpis": {
+    "business": [
+      {"name": "Time to decision", "target": "< 2 working days", "description": "Submission to recorded decision.", "applies_to": ["intake", "communicate_decision"]},
+      {"name": "Straight-through rate", "target": ">= 60%", "description": "Share of complete applications decided without manual review.", "applies_to": ["decision"]},
+      {"name": "Referral overturn rate", "target": "< 15%", "description": "Share of referrals where the underwriter reverses the rule outcome.", "applies_to": ["manual_review"]},
+      {"name": "Incomplete application rate", "target": "< 20%", "description": "Share of applications returned for missing documents.", "applies_to": ["intake"]}
+    ],
+    "technical": [
+      {"name": "Assessment latency p95", "target": "< 30 seconds", "description": "Intake to decision for straight-through cases.", "applies_to": ["affordability", "decision"]},
+      {"name": "Bureau error rate", "target": "< 1%", "applies_to": ["affordability"]},
+      {"name": "Duplicate offer count", "target": "0", "applies_to": ["communicate_decision"]}
+    ]
+  },
+  "glossary": [
+    {"term": "LTV", "definition": "Loan-to-value: the loan amount as a percentage of the property value. Above 95 declines (max_ltv); above 85 refers."},
+    {"term": "DTI", "definition": "Debt-to-income: monthly debt payments as a percentage of gross monthly income. Above 45 refers."},
+    {"term": "Stressed surplus", "definition": "Monthly income left after all commitments, with the mortgage payment at the stressed rate. Below 0 declines."},
+    {"term": "Surplus ratio", "definition": "Stressed surplus as a percentage of net monthly income. Below 10 refers."}
+  ],
+  "recommendation": {
+    "id": "rec_mortgage_assessment",
+    "pain_point": "Manual completeness and affordability checks delay decisions by days.",
+    "description": "Automate intake, identity and affordability checks and apply the lending rules as code, keeping underwriters for referrals.",
+    "benefits": ["Faster decisions", "Consistent application of policy", "Underwriter time spent on judgement cases"],
+    "assumptions": ["The origination system exposes an API", "Lending rules are documented and stable"]
+  },
+  "intervention": {
+    "implementation_type": "agentic_workflow",
+    "category": "automation",
+    "mode": "straight_through_with_referral",
+    "description": "A workflow with one agent step for completeness and identity, rule activities for the decision and a human review step."
+  },
+  "evidence": {"source": "Illustrative example built for the template", "type": "internal_analysis", "confidence": "medium"},
+  "value": {
+    "metrics_impacted": ["Time to decision", "Straight-through rate"],
+    "expected_benefits": ["Decision time from days to hours for straight-through cases"],
+    "estimate": "Illustrative only"
+  },
+  "feasibility": {"rating": "high", "notes": "Rules are deterministic and the data is structured."},
+  "execution_profile": {
+    "workflow_determinism": "fixed_steps",
+    "interaction_mode": "autonomous",
+    "trigger": {"type": "event", "description": "Application submitted in the origination system."},
+    "task_horizon": "few_steps",
+    "input_variability": "semi_structured",
+    "memory_need": "case",
+    "volume": "About 400 applications a day",
+    "latency": "Minutes for straight-through cases"
+  },
+  "integrations": {
+    "systems": [
+      {"id": "loan_origination_system", "name": "Loan origination system", "access": "read_write", "description": "Applications, decisions and notices."},
+      {"id": "credit_bureau", "name": "Credit bureau", "access": "read", "description": "Credit files and scores."},
+      {"id": "identity_provider", "name": "Identity provider", "access": "read", "description": "Identity verification."}
+    ],
+    "connectors": [
+      {"id": "los_connector", "name": "Origination system connector", "target": "loan_origination_system", "operations": ["get_application", "record_decision", "send_notice"], "requires_approval": false},
+      {"id": "bureau_connector", "name": "Credit bureau connector", "target": "credit_bureau", "operations": ["get_credit_file"], "requires_approval": false},
+      {"id": "idv_connector", "name": "Identity verification connector", "target": "identity_provider", "operations": ["verify_identity"], "requires_approval": false}
+    ],
+    "third_party_services": []
+  },
+  "knowledge": {
+    "sources": [
+      {"name": "Lending policy manual", "type": "policy", "location": "Document library: lending-policy"},
+      {"name": "Required documents checklist", "type": "checklist", "location": "Document library: mortgage-intake"}
+    ]
+  },
+  "data": {"classification": "pii", "residency": "Region of the lender", "retention": "Six years after the account closes or the application is declined"},
+  "agent_design": {
+    "primary_type": "task",
+    "patterns": ["tool_using_react"],
+    "agents": [{"name": "Mortgage assessment agent", "role": "Checks completeness and identity evidence and prepares the case."}]
+  },
+  "governance": {
+    "action_authority": "write",
+    "reversibility": "correctable",
+    "human_oversight": {"model": "human_on_the_loop", "applies_to": "exceptions_only", "reviewer_role": "underwriter", "threshold": "Every referral and every identity failure"},
+    "risk": {"rating": "high"},
+    "responsible_ai_controls": ["Rules as code for the credit decision", "Reasons recorded for every decision", "Human review of referrals"]
+  },
+  "operations": {"owner": "Head of mortgage operations", "sla": "Decision within 2 working days", "volume": "About 400 applications a day"}
+}

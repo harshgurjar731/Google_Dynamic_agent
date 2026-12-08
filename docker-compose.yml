@@ -1,0 +1,93 @@
+# Local development infrastructure: Neo4j (graph RAG), PostgreSQL + Temporal
+# (published workflows) and the Temporal Web UI. Same images and settings as
+# production (deploy/docker-compose.yml), with local named volumes.
+#
+#   docker compose up -d neo4j postgres temporal temporal-ui
+#
+# Credentials come from the environment (or a .env next to this file):
+#   NEO4J_AUTH         neo4j/<password>  - must match NEO4J_USER / NEO4J_PASSWORD in backend/.env
+#   POSTGRES_PASSWORD  password of the `temporal` database user
+# The backend reaches Neo4j at bolt://localhost:7687 and Temporal at localhost:7233.
+
+services:
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: dynamic-agent-kg
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: ${NEO4J_AUTH:?set NEO4J_AUTH=neo4j/<password>}
+      NEO4J_server_memory_pagecache_size: 512M
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_db_transaction_timeout: 60s
+    volumes:
+      - neo4j-data:/data
+      - neo4j-logs:/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: dynamic-agent-postgres
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  temporal:
+    image: temporalio/auto-setup:1.25.2
+    container_name: dynamic-agent-temporal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "7233:7233"
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_SEEDS: postgres
+      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/dynamicconfig.yaml
+      DEFAULT_NAMESPACE: mdat
+      DEFAULT_NAMESPACE_RETENTION: 720h
+    volumes:
+      - ./deploy/gcp/temporal/dynamicconfig.yaml:/etc/temporal/config/dynamicconfig/dynamicconfig.yaml:ro
+    healthcheck:
+      # auto-setup ships the `temporal` CLI (tctl on older images); try both.
+      test: ["CMD-SHELL", "temporal operator cluster health --address temporal:7233 2>/dev/null | grep -q SERVING || tctl --address temporal:7233 cluster health 2>/dev/null | grep -q SERVING"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  temporal-ui:
+    image: temporalio/ui:2.31.2
+    container_name: dynamic-agent-temporal-ui
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_DEFAULT_NAMESPACE: mdat
+    ports:
+      - "127.0.0.1:8233:8080"
+    restart: unless-stopped
+
+volumes:
+  neo4j-data:
+  neo4j-logs:
+  pg-data:

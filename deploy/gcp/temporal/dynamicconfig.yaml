@@ -1,0 +1,24 @@
+# Temporal server dynamic configuration for the MDAT deployment.
+# Mounted into the temporal container at
+#   /etc/temporal/config/dynamicconfig/dynamicconfig.yaml
+# and selected with DYNAMIC_CONFIG_FILE_PATH=config/dynamicconfig/dynamicconfig.yaml.
+
+# Workflow ids are derived from execution ids and workflow names; allow long ones.
+limit.maxIDLength:
+  - value: 1000
+
+# Human-review steps expose a `decide_review` update next to the signal.
+# Update endpoints must be switched on where the server version does not default them on.
+frontend.enableUpdateWorkflowExecution:
+  - value: true
+frontend.enableUpdateWorkflowExecutionAsyncAccepted:
+  - value: true
+
+# Custom search attributes (WorkspaceId, WorkflowName, UserId, DeploymentName) are
+# created by the backend at start-up; refresh the cache so they are usable at once.
+system.forceSearchAttributesCacheRefreshOnRead:
+  - value: true
+
+# Worker versioning is not used.
+frontend.workerVersioningDataAPIs:
+  - value: false
