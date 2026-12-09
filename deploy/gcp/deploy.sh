@@ -4,7 +4,14 @@
 #
 #   cd /opt/mdat && sudo bash deploy/gcp/deploy.sh
 #
-# Steps: deploy/.env present -> secrets from Secret Manager into deploy/.env (0600)
+# SECRETS_SOURCE in deploy/.env picks where the six secrets come from:
+#   secret-manager (default)  read from Secret Manager into deploy/.env; a .env value
+#                             that differs from Secret Manager stops the run unless
+#                             SECRETS_OVERWRITE=true (protects the vault key and DB passwords)
+#   env                       kept in deploy/.env only (testing, no Secret Manager access);
+#                             blank ones are generated once and written there
+#
+# Steps: deploy/.env present -> secrets (Secret Manager or deploy/.env) into deploy/.env (0600)
 # -> required values -> data folders -> build -> pre-flight (verify_google_setup.py
 # --platform --skip temporal) -> up -d -> wait for postgres, Temporal and /health
 # -> systemd units -> print the URL. Secret values are never printed.
@@ -97,7 +104,6 @@ while True:
   esac
 }
 
-say "Secrets from Secret Manager (project $PROJECT)"
 SECRET_MAP=(
   "VAULT_MASTER_KEYS:mdat-vault-master-keys"
   "REMOTE_SERVER_SECRET_KEY:mdat-remote-server-secret-key"
@@ -106,25 +112,56 @@ SECRET_MAP=(
   "INTERNAL_API_TOKEN:mdat-internal-api-token"
   "ADMIN_INITIAL_PASSWORD:mdat-admin-initial-password"
 )
-for pair in "${SECRET_MAP[@]}"; do
-  key="${pair%%:*}"; name="${pair#*:}"
-  if value="$(gcloud secrets versions access latest --secret "$name" --project "$PROJECT" 2>/dev/null)" && [ -n "$value" ]; then
-    printf '%s' "$value" | env_set "$key"
-    echo "    $key <- $name"
-  else
-    echo "    $name has no readable version: generating one"
-    value="$(gen_secret "$name")"
-    if printf '%s' "$value" | gcloud secrets versions add "$name" --data-file=- --project "$PROJECT" >/dev/null 2>&1; then
-      printf '%s' "$value" | env_set "$key"
-      echo "    $key <- $name (new version added)"
+SECRETS_SOURCE="$(env_get SECRETS_SOURCE)"; SECRETS_SOURCE="${SECRETS_SOURCE:-secret-manager}"
+SECRETS_OVERWRITE="$(env_get SECRETS_OVERWRITE)"
+
+case "$SECRETS_SOURCE" in
+env)
+  say "Secrets from $ENV_FILE (SECRETS_SOURCE=env, Secret Manager not used)"
+  for pair in "${SECRET_MAP[@]}"; do
+    key="${pair%%:*}"; name="${pair#*:}"
+    if [ -n "$(env_get "$key")" ]; then
+      echo "    $key kept"
     else
-      die "could not read or add a version of secret $name. The VM's service account needs
-       roles/secretmanager.secretAccessor (and secretVersionAdder to create versions).
-       Run deploy/gcp/01_bootstrap_project.sh from a workstation as a project owner, then retry."
+      gen_secret "$name" | env_set "$key"
+      echo "    $key generated"
     fi
-  fi
-  unset value
-done
+  done
+  echo "    keep a copy of deploy/.env somewhere safe: VAULT_MASTER_KEYS is the only way to read the vault"
+  ;;
+secret-manager)
+  say "Secrets from Secret Manager (project $PROJECT)"
+  for pair in "${SECRET_MAP[@]}"; do
+    key="${pair%%:*}"; name="${pair#*:}"
+    current="$(env_get "$key")"
+    if value="$(gcloud secrets versions access latest --secret "$name" --project "$PROJECT" 2>/dev/null)" && [ -n "$value" ]; then
+      if [ -n "$current" ] && [ "$current" != "$value" ] && [ "$SECRETS_OVERWRITE" != "true" ]; then
+        die "$key in $ENV_FILE differs from secret $name. Replacing it would lock the stack out of
+       data made with the current value (the vault, Neo4j, PostgreSQL). Either upload the .env
+       values to Secret Manager first (deploy/gcp/README.md, \"Secrets kept in deploy/.env\"),
+       or set SECRETS_OVERWRITE=true in $ENV_FILE to take the Secret Manager values."
+      fi
+      printf '%s' "$value" | env_set "$key"
+      echo "    $key <- $name"
+    else
+      echo "    $name has no readable version: generating one"
+      value="$(gen_secret "$name")"
+      if printf '%s' "$value" | gcloud secrets versions add "$name" --data-file=- --project "$PROJECT" >/dev/null 2>&1; then
+        printf '%s' "$value" | env_set "$key"
+        echo "    $key <- $name (new version added)"
+      else
+        die "could not read or add a version of secret $name. The VM's service account needs
+       roles/secretmanager.secretAccessor (and secretVersionAdder to create versions).
+       Run deploy/gcp/01_bootstrap_project.sh from a workstation as a project owner, then retry,
+       or set SECRETS_SOURCE=env in $ENV_FILE to keep the secrets in that file (testing)."
+      fi
+    fi
+    unset value current
+  done
+  ;;
+*)
+  die "SECRETS_SOURCE must be secret-manager or env (it is '$SECRETS_SOURCE')" ;;
+esac
 chmod 600 "$ENV_FILE"
 
 # 3. Required non-secret values ---------------------------------------------------
@@ -246,11 +283,16 @@ echo "    mdat.service enabled (starts the stack at boot); mdat-backup.timer ena
 
 # 10. Done ----------------------------------------------------------------------------
 ADMIN="$(env_get ADMIN_EMAIL)"
+if [ "$SECRETS_SOURCE" = env ]; then
+  ADMIN_PW_HINT="sudo grep '^ADMIN_INITIAL_PASSWORD=' $ROOT/$ENV_FILE"
+else
+  ADMIN_PW_HINT="gcloud secrets versions access latest --secret mdat-admin-initial-password --project ${PROJECT}"
+fi
 cat <<EOF
 
 Deployed: https://${HOST}
 Admin sign-in: https://${HOST}/admin/login as ${ADMIN}
-The initial password is in Secret Manager (it must be changed at the first sign-in):
-  gcloud secrets versions access latest --secret mdat-admin-initial-password --project ${PROJECT}
+The initial password (it must be changed at the first sign-in):
+  ${ADMIN_PW_HINT}
 Logs: docker compose -f deploy/docker-compose.yml logs -f backend   (also in Cloud Logging)
 EOF

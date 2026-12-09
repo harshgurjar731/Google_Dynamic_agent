@@ -63,7 +63,8 @@ sudo git clone <repo> /opt/mdat && cd /opt/mdat
 cp deploy/.env.example deploy/.env
 #   set PUBLIC_HOST, GOOGLE_CLOUD_PROJECT, GCS_BUCKET, DOCAI_LAYOUT_PROCESSOR_ID,
 #   DOCAI_OCR_PROCESSOR_ID, ADMIN_EMAIL and optionally MODEL_ARMOR_TEMPLATE.
-#   Leave every secret blank - deploy.sh fills them from Secret Manager.
+#   Leave every secret blank - deploy.sh fills them from Secret Manager
+#   (or, for testing without Secret Manager access, SECRETS_SOURCE=env: see below).
 sudo bash deploy/gcp/deploy.sh
 ```
 
@@ -76,6 +77,30 @@ password from the `mdat-admin-initial-password` secret:
 ```bash
 gcloud secrets versions access latest --secret mdat-admin-initial-password
 ```
+
+### Secrets kept in deploy/.env (testing)
+
+When the VM's service account cannot read Secret Manager yet, set
+`SECRETS_SOURCE=env` in `deploy/.env` and run `deploy.sh`: the six secrets stay in
+`deploy/.env` only (blank ones are generated once, later runs keep them) and the
+initial admin password is read with `sudo grep '^ADMIN_INITIAL_PASSWORD=' deploy/.env`.
+Keep a copy of `deploy/.env` somewhere safe: `VAULT_MASTER_KEYS` is the only way to
+read the vault, and a rebuilt VM needs the same Neo4j and PostgreSQL passwords.
+
+To switch to Secret Manager later, first upload the values the stack already uses
+(as a project owner, from the repository root on the VM), then set
+`SECRETS_SOURCE=secret-manager` and run `deploy.sh`:
+
+```bash
+for pair in VAULT_MASTER_KEYS:mdat-vault-master-keys REMOTE_SERVER_SECRET_KEY:mdat-remote-server-secret-key             NEO4J_PASSWORD:mdat-neo4j-password POSTGRES_PASSWORD:mdat-postgres-password             INTERNAL_API_TOKEN:mdat-internal-api-token ADMIN_INITIAL_PASSWORD:mdat-admin-initial-password; do
+  sudo grep "^${pair%%:*}=" deploy/.env | cut -d= -f2- | tr -d "'
+"     | gcloud secrets versions add "${pair#*:}" --data-file=- --project <PROJECT_ID>
+done
+```
+
+In secret-manager mode `deploy.sh` refuses to replace a `deploy/.env` value that
+differs from Secret Manager (it would lock the stack out of the vault and the
+databases); `SECRETS_OVERWRITE=true` in `deploy/.env` overrides that.
 
 ## 4. Backups and restore
 

@@ -10,7 +10,7 @@ The platform runs from the same code locally and on Google Cloud.
 | Neo4j, PostgreSQL, Temporal | root `docker-compose.yml` | same images in `deploy/docker-compose.yml`, bound to 127.0.0.1 |
 | Routing | Vite dev proxy | Caddy: automatic HTTPS on `PUBLIC_HOST`, `/api/internal/*` answers 404 |
 | Google credentials | `gcloud auth application-default login` (or a key file) | the VM's attached service account `mdat-runtime` (no key) |
-| Configuration | `backend/.env`, `tool-service/.env` | `deploy/.env` (secrets filled from Secret Manager by `deploy.sh`) |
+| Configuration | `backend/.env`, `tool-service/.env` | `deploy/.env` (secrets filled from Secret Manager by `deploy.sh`, or kept in the file with `SECRETS_SOURCE=env` for testing) |
 
 ## Production
 
