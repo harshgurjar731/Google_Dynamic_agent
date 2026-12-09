@@ -222,13 +222,14 @@ def _list_gemini_models(creds: Any, project: str) -> List[str]:
     from google import genai
     from google.genai import types
 
-    location = os.getenv("GOOGLE_GENAI_LOCATION", "global")
+    # The publisher model list exists only on v1beta1 and on a regional endpoint.
+    location = os.getenv("GOOGLE_CLOUD_LOCATION") or "us-central1"
     client = genai.Client(
         vertexai=True,
         project=project,
         location=location,
         credentials=creds,
-        http_options=types.HttpOptions(api_version="v1", timeout=12000),
+        http_options=types.HttpOptions(api_version="v1beta1", timeout=12000),
     )
     names: List[str] = []
     for m in client.models.list(config={"page_size": 50, "query_base": True}):

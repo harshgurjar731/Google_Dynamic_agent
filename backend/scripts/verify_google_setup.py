@@ -106,7 +106,7 @@ def check_bucket(ctx: Any) -> Check:
 
     bucket = clients.storage(ctx).bucket(ctx.bucket)
     if not bucket.exists():
-        return False, f"bucket {ctx.bucket} not found", f"create gs://{ctx.bucket} (deploy/gcp/bootstrap.sh)"
+        return False, f"bucket {ctx.bucket} not found", f"gcloud storage buckets create gs://{ctx.bucket} --location {ctx.location} --uniform-bucket-level-access (or run deploy/gcp/01_bootstrap_project.sh)"
     blob = bucket.blob(f"_probe/{uuid.uuid4().hex}")
     blob.upload_from_string(b"ok")
     blob.delete()
@@ -125,8 +125,9 @@ def check_docai(ctx: Any) -> Check:
     for pid in ids:
         name = pid if pid.startswith("projects/") else f"projects/{ctx.project}/locations/{settings.DOCAI_LOCATION}/processors/{pid}"
         p = client.get_processor(name=name)
-        if "ENABLED" not in str(p.state):
-            bad.append(pid)
+        state = getattr(p.state, "name", None) or str(p.state)  # str() of the enum is its number on Python 3.11+
+        if state != "ENABLED":
+            bad.append(f"{pid} ({state})")
     if bad:
         return False, "processors not enabled: " + ", ".join(bad), "enable the processors or grant roles/documentai.apiUser to " + _sa_email(ctx)
     return True, f"{len(ids)} processors enabled", ""
@@ -137,7 +138,8 @@ def check_speech(ctx: Any) -> Check:
     from app.providers.google import clients
 
     loc = settings.SPEECH_LOCATION or ctx.location
-    clients.speech(ctx).list_recognizers(parent=f"projects/{ctx.project}/locations/{loc}", page_size=1)
+    # page_size is not a flattened argument: it goes in the request.
+    clients.speech(ctx).list_recognizers(request={"parent": f"projects/{ctx.project}/locations/{loc}", "page_size": 1})
     return True, f"Speech-to-Text reachable in {loc}", ""
 
 

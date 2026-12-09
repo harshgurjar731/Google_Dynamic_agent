@@ -225,7 +225,7 @@ def test_embeddings_shape_order_normalised(client, monkeypatch):
     from app.providers.google import clients
 
     models = _FakeEmbedModels()
-    monkeypatch.setattr(clients, "genai", lambda ctx: SimpleNamespace(aio=SimpleNamespace(models=models)))
+    monkeypatch.setattr(clients, "genai_regional", lambda ctx: SimpleNamespace(aio=SimpleNamespace(models=models)))
     res = client.embeddings.create(inputs=["a", "bbbb", "cc"])
     assert res.object == "list" and [d.index for d in res.data] == [0, 1, 2]
     assert all(d.object == "embedding" for d in res.data)
@@ -238,7 +238,7 @@ def test_embeddings_shape_order_normalised(client, monkeypatch):
 def test_embeddings_single_string(client, monkeypatch):
     from app.providers.google import clients
 
-    monkeypatch.setattr(clients, "genai", lambda ctx: SimpleNamespace(aio=SimpleNamespace(models=_FakeEmbedModels())))
+    monkeypatch.setattr(clients, "genai_regional", lambda ctx: SimpleNamespace(aio=SimpleNamespace(models=_FakeEmbedModels())))
     res = client.embeddings.create(model="gemini-embedding-001", inputs="hello")
     assert len(res.data) == 1 and res.model == "gemini-embedding-001"
 

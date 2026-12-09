@@ -75,7 +75,7 @@ def clear() -> None:
 
 
 # --------------------------------------------------------------------------- factories
-def _genai(ctx: Any, location: str) -> Any:
+def _genai(ctx: Any, location: str, api_version: str = "v1") -> Any:
     from google import genai
     from google.genai import types
 
@@ -84,7 +84,7 @@ def _genai(ctx: Any, location: str) -> Any:
         project=ctx.project,
         location=location,
         credentials=ctx.credentials,
-        http_options=types.HttpOptions(api_version="v1"),
+        http_options=types.HttpOptions(api_version=api_version),
     )
 
 
@@ -94,8 +94,13 @@ def genai(ctx: Any) -> Any:
 
 
 def genai_regional(ctx: Any) -> Any:
-    """Same at GOOGLE_CLOUD_LOCATION (image models, model list where global is unsupported)."""
+    """Same at GOOGLE_CLOUD_LOCATION (image models and embeddings, which the global endpoint does not serve)."""
     return _get(("genai_regional", ctx.fingerprint, ctx.project, ctx.location), lambda: _genai(ctx, ctx.location))
+
+
+def genai_catalog(ctx: Any) -> Any:
+    """GOOGLE_CLOUD_LOCATION on API v1beta1: the publisher model list exists only there (v1 answers 404)."""
+    return _get(("genai_catalog", ctx.fingerprint, ctx.project, ctx.location), lambda: _genai(ctx, ctx.location, "v1beta1"))
 
 
 def storage(ctx: Any) -> Any:

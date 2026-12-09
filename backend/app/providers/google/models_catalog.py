@@ -138,7 +138,7 @@ def _list_sync(ctx: Any, first_page_only: bool = False, timeout_ms: Optional[int
 
     from app.providers.google import clients
 
-    client = clients.genai_regional(ctx)
+    client = clients.genai_catalog(ctx)
     cfg: Dict[str, Any] = {"query_base": True, "page_size": 100}
     if timeout_ms:
         cfg["http_options"] = types.HttpOptions(timeout=timeout_ms)

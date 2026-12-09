@@ -6,7 +6,8 @@
 a semaphore of ``EMBED_CONCURRENCY``, results in input order, each vector
 L2-normalised (Google only normalises the full 3072-dim output). A single failed
 text fails the batch (callers fall back to lexical ranking). Gemini embeddings are
-task-aware: documents use ``RETRIEVAL_DOCUMENT``, queries ``RETRIEVAL_QUERY``.
+task-aware: documents use ``RETRIEVAL_DOCUMENT``, queries ``RETRIEVAL_QUERY``. Calls go to the regional
+endpoint (``GOOGLE_CLOUD_LOCATION``): the global endpoint answers 404 for the model.
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ async def embed(ctx: Any, texts: List[str], task: Optional[str] = "RETRIEVAL_DOC
     from app.providers.google import clients
 
     model = model or settings.KNOWLEDGE_EMBED_MODEL
-    client = clients.genai(ctx)
+    client = clients.genai_regional(ctx)  # gemini-embedding-001 is not served on the global endpoint
     sem = asyncio.Semaphore(max(1, int(settings.EMBED_CONCURRENCY)))
     cfg = types.EmbedContentConfig(
         task_type=(task or "RETRIEVAL_DOCUMENT").upper(),
