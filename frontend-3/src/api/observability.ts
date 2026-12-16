@@ -6,6 +6,8 @@ const B = "/api/observability";
 
 export interface ObservabilityStatus {
   enabled: boolean;
+  /** Why tracing is off, when it is. */
+  reason?: string | null | undefined;
   service_name?: string | undefined;
   environment?: string | undefined;
   redaction?: boolean | undefined;

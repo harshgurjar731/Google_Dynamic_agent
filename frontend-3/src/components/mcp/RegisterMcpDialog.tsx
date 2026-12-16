@@ -18,12 +18,21 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+export interface McpServerDraft {
+  name: string;
+  url: string;
+  description?: string | undefined;
+}
+
 export function RegisterMcpDialog({
   open,
   onOpenChange,
+  initial,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** Pre-fills the form, e.g. from a connector that points at the same server. */
+  initial?: McpServerDraft | null | undefined;
 }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
@@ -31,11 +40,11 @@ export function RegisterMcpDialog({
   const [description, setDescription] = useState("");
   useEffect(() => {
     if (open) {
-      setName("");
-      setUrl("");
-      setDescription("");
+      setName(initial?.name ?? "");
+      setUrl(initial?.url ?? "");
+      setDescription(initial?.description ?? "");
     }
-  }, [open]);
+  }, [open, initial]);
   const add = useMutation({
     mutationFn: () =>
       mcpApi.addServer({ name: name.trim(), url: url.trim(), description: description.trim() }),

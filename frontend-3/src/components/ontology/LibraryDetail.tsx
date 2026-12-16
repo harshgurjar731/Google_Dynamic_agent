@@ -249,7 +249,7 @@ export function LibraryWorkspace({ libraryId }: { libraryId: string }) {
             <ArrowLeft /> Libraries
           </Link>
         </Button>
-        <h1 className="text-lg font-semibold">{lib?.name ?? libraryId}</h1>
+        <h1 className="text-lg font-semibold [overflow-wrap:anywhere]">{lib?.name ?? libraryId}</h1>
         <span className="text-xs text-muted-foreground">
           {list.length} documents · {lib?.entities ?? 0} entities · {lib?.relations ?? 0} relations
         </span>

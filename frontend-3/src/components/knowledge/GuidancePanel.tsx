@@ -3,25 +3,30 @@
  * workflows. Distilled items (and proposals from `app/learning`) arrive as "proposed" and reach
  * builds only once approved here.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/api/client";
-import { knowledgeApi, type KnowledgeItem, type KnowledgeItemInput } from "@/api/knowledge";
+import {
+  knowledgeApi,
+  type KnowledgeItem,
+  type KnowledgeItemInput,
+  type KnowledgeVocabulary,
+} from "@/api/knowledge";
 import { Markdown } from "@/components/chat/Markdown";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -53,132 +58,236 @@ const STATUS_LABEL: Record<string, string> = {
   conflicting: "Conflicting",
 };
 const SELECT = "h-8 rounded-md border border-input bg-background px-2 text-sm";
+const SELECT_FULL = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
+
+const SUBJECT_LABEL: Record<string, string> = {
+  both: "agents and workflows",
+  agent: "agents",
+  workflow: "workflows",
+};
+const AUDIENCE_LABEL: Record<string, string> = {
+  builder: "read by the builder",
+  both: "builder and built agents",
+  runtime: "built agents only",
+};
+
+function advancedJson(item: KnowledgeItem | null): string {
+  return JSON.stringify(
+    { conditions: item?.conditions ?? [], effect: item?.effect ?? {} },
+    null,
+    2,
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      {children}
+    </label>
+  );
+}
 
 function ItemEditorDialog({
   open,
   onOpenChange,
   item,
   categories,
+  vocabulary,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   item: KnowledgeItem | null;
   categories: string[];
+  vocabulary: KnowledgeVocabulary | undefined;
 }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<KnowledgeItemInput>({ title: "", body: "" });
+  const [advanced, setAdvanced] = useState(() => advancedJson(null));
   useEffect(() => {
-    if (open)
-      setForm(
-        item
-          ? {
-              title: item.title,
-              body: item.body,
-              category: item.category,
-              strength: item.strength,
-              audience: item.audience,
-              subject: item.subject,
-              rationale: item.rationale,
-              tags: item.tags,
-            }
-          : {
-              title: "",
-              body: "",
-              kind: "guidance",
-              category: categories[0] ?? "best_practice",
-              strength: "should",
-              audience: "builder",
-              subject: "both",
-              status: "active",
-            },
-      );
+    if (!open) return;
+    setForm(
+      item
+        ? {
+            title: item.title,
+            body: item.body,
+            category: item.category,
+            strength: item.strength,
+            audience: item.audience,
+            subject: item.subject,
+            concept_id: item.concept_id ?? null,
+            rationale: item.rationale,
+            tags: item.tags,
+          }
+        : {
+            title: "",
+            body: "",
+            kind: "guidance",
+            category: categories[0] ?? "best_practice",
+            strength: "should",
+            audience: "builder",
+            subject: "both",
+            concept_id: null,
+            status: "active",
+          },
+    );
+    setAdvanced(advancedJson(item));
   }, [open, item, categories]);
   const save = useMutation({
-    mutationFn: () => (item ? knowledgeApi.update(item.id, form) : knowledgeApi.create(form)),
+    mutationFn: () => {
+      let extra: Pick<KnowledgeItemInput, "conditions" | "effect">;
+      try {
+        const parsed = JSON.parse(advanced || "{}") as Record<string, unknown>;
+        extra = {
+          conditions: Array.isArray(parsed["conditions"])
+            ? (parsed["conditions"] as Array<Record<string, unknown>>)
+            : [],
+          effect:
+            parsed["effect"] && typeof parsed["effect"] === "object"
+              ? (parsed["effect"] as Record<string, unknown>)
+              : {},
+        };
+      } catch {
+        throw new Error("Conditions and effect must be valid JSON.");
+      }
+      const body = { ...form, ...extra };
+      return item ? knowledgeApi.update(item.id, body) : knowledgeApi.create(body);
+    },
     onSuccess: () => {
-      toast.success(item ? "Saved" : "Added");
+      toast.success(item ? "Guidance updated" : "Guidance added");
       void qc.invalidateQueries({ queryKey: ["knowledge"] });
       onOpenChange(false);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
   const set = (patch: Partial<KnowledgeItemInput>) => setForm((f) => ({ ...f, ...patch }));
+  const strengths = vocabulary?.strengths?.length
+    ? vocabulary.strengths
+    : ["must", "should", "may", "avoid"];
+  const conditionKeys = Object.keys((vocabulary?.["conditions"] as object | undefined) ?? {});
+  const effectKeys = Object.keys((vocabulary?.["effects"] as object | undefined) ?? {});
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{item ? "Edit guidance" : "New guidance"}</DialogTitle>
+          <DialogTitle>{item ? `Edit guidance #${item.id}` : "New guidance"}</DialogTitle>
+          <DialogDescription>
+            One short, self-contained practice. Strength decides how firmly builds follow it; an
+            effect lets the agent-type decision apply it without asking the model.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="space-y-1.5">
-            <Label>Title</Label>
-            <Input value={form.title} onChange={(e) => set({ title: e.target.value })} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Guidance (Markdown)</Label>
-            <Textarea rows={6} value={form.body} onChange={(e) => set({ body: e.target.value })} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-4">
-            <select
-              className={SELECT}
-              value={form.category ?? ""}
-              onChange={(e) => set({ category: e.target.value })}
-              aria-label="Category"
-            >
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c.replace(/_/g, " ")}
-                </option>
-              ))}
-            </select>
-            <select
-              className={SELECT}
-              value={form.strength ?? "should"}
-              onChange={(e) => set({ strength: e.target.value })}
-              aria-label="Strength"
-            >
-              {["must", "should", "may", "avoid"].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <select
-              className={SELECT}
-              value={form.audience ?? "builder"}
-              onChange={(e) => set({ audience: e.target.value })}
-              aria-label="Audience"
-            >
-              {["builder", "runtime", "both"].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <select
-              className={SELECT}
-              value={form.subject ?? "both"}
-              onChange={(e) => set({ subject: e.target.value })}
-              aria-label="Subject"
-            >
-              {["agent", "workflow", "both"].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Why</Label>
+          <Field label="Title">
             <Input
+              value={form.title}
+              onChange={(e) => set({ title: e.target.value })}
+              placeholder="Title (12 words or fewer)"
+            />
+          </Field>
+          <Field label="Guidance (Markdown)">
+            <Textarea
+              rows={8}
+              value={form.body}
+              onChange={(e) => set({ body: e.target.value })}
+              placeholder="What to do, in one to three sentences."
+              className="max-h-[60vh] min-h-32 resize-y"
+            />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Category">
+              <select
+                className={SELECT_FULL}
+                value={form.category ?? ""}
+                onChange={(e) => set({ category: e.target.value })}
+              >
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Strength">
+              <select
+                className={SELECT_FULL}
+                value={form.strength ?? "should"}
+                onChange={(e) => set({ strength: e.target.value })}
+              >
+                {strengths.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Applies to">
+              <select
+                className={SELECT_FULL}
+                value={form.subject ?? "both"}
+                onChange={(e) => set({ subject: e.target.value })}
+              >
+                {Object.entries(SUBJECT_LABEL).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Audience">
+              <select
+                className={SELECT_FULL}
+                value={form.audience ?? "builder"}
+                onChange={(e) => set({ audience: e.target.value })}
+              >
+                {Object.entries(AUDIENCE_LABEL).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <Field label="Domain (catalog node)">
+            <Input
+              value={form.concept_id ?? ""}
+              onChange={(e) => set({ concept_id: e.target.value.trim() || null })}
+              placeholder="e.g. domain.customer_support (blank: applies everywhere)"
+              className="font-mono text-xs"
+            />
+          </Field>
+          <Field label="Why (optional)">
+            <Textarea
+              rows={2}
               value={form.rationale ?? ""}
               onChange={(e) => set({ rationale: e.target.value })}
+              className="min-h-16 resize-y"
             />
-          </div>
+          </Field>
+          <details className="rounded-lg border border-border bg-muted/20 p-3">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+              Conditions and effect (JSON)
+            </summary>
+            <Textarea
+              rows={6}
+              value={advanced}
+              onChange={(e) => setAdvanced(e.target.value)}
+              spellCheck={false}
+              className="mt-2 font-mono text-xs"
+            />
+            {(conditionKeys.length > 0 || effectKeys.length > 0) && (
+              <p className="mt-1.5 text-[11px] leading-relaxed [overflow-wrap:anywhere] text-muted-foreground">
+                Attributes: {conditionKeys.join(", ")}. Effects: {effectKeys.join(", ")}.
+              </p>
+            )}
+          </details>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            <X /> Cancel
           </Button>
           <Button
             onClick={() => save.mutate()}
             disabled={save.isPending || !form.title.trim() || !form.body.trim()}
           >
-            {save.isPending && <Loader2 className="animate-spin" />} Save
+            {save.isPending ? <Loader2 className="animate-spin" /> : <Check />} Save
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -352,6 +461,7 @@ export function GuidancePanel() {
         onOpenChange={setEditorOpen}
         item={editing}
         categories={categories}
+        vocabulary={vocab.data}
       />
     </div>
   );

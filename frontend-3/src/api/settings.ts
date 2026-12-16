@@ -125,6 +125,8 @@ export interface PublicCatalogModel {
   aliases: string[];
   max_context_length?: number | null | undefined;
   deprecation?: unknown;
+  /** The retirement date has passed: calls to it fail, so it is not offered for new choices. */
+  retired?: boolean | undefined;
   capabilities: string[];
 }
 

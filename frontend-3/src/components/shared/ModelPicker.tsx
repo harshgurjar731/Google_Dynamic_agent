@@ -54,6 +54,12 @@ function fits(model: PickerModel, capability: string | undefined): boolean {
 }
 
 const CAP_LABEL: Record<string, string> = {
+  completion_chat: "Chat",
+  completion_fim: "Code completion",
+  json_schema: "JSON",
+  reasoning: "Thinking",
+  document: "PDF",
+  ocr: "OCR",
   tools: "Tools",
   function_calling: "Tools",
   vision: "Vision",
@@ -109,7 +115,7 @@ export function ModelPicker({
   onChange,
   choices,
   catalog = [],
-  capability,
+  capability = "completion_chat",
   placeholder = "Choose a model",
   disabled = false,
   allowCustom = true,
@@ -143,6 +149,10 @@ export function ModelPicker({
     }
     for (const m of catalog) {
       if (seen.has(m.id)) continue;
+      // Retired models and ones that cannot do this job fail when called, so they are not
+      // offered; the current value is always kept so an old choice still shows.
+      const keep = m.id === value || m.aliases.includes(value);
+      if (!keep && (m.retired || (capability && !m.capabilities.includes(capability)))) continue;
       out.push({
         id: m.id,
         label: m.id,
@@ -152,7 +162,7 @@ export function ModelPicker({
       });
     }
     return out;
-  }, [choices, catalog]);
+  }, [choices, catalog, capability, value]);
 
   const current = models.find((m) => m.id === value);
   const unknown = !!value && !current && catalog.length > 0;

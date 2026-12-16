@@ -138,7 +138,7 @@ function AgentsIndexPage() {
           }}
         />
       </div>
-      {q.isLoading ? (
+      {q.isLoading || (domains.length > 0 && annotations.isLoading) ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-36" />

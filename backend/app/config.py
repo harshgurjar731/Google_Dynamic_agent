@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     RAG_IMPORT_CHUNK_OVERLAP: int = 200
     RAG_TOP_K: int = 8
     RAG_DISTANCE_THRESHOLD: float = 0.5
+    # Corpus vector store: "auto" tries RagManagedDb (Spanner mode) and, when Google refuses it
+    # because the project must use Serverless mode, retries with RagManagedVertexVectorSearch.
+    # "rag_managed_db" or "vertex_vector_search" pins one.
+    RAG_VECTOR_DB: str = "auto"
 
     # Document AI / OCR
     DOCAI_LOCATION: str = "us"

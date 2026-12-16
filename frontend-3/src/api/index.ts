@@ -490,10 +490,17 @@ export const ontologyApi = {
         ? (wrapped as AnnotationMap)
         : (r as AnnotationMap);
     }),
+  // The API answers `{subject_type, annotations: {id: {predicate: [concept ids]}}}`; callers want
+  // the inner map keyed by subject id (reading the envelope as that map matched nothing).
   bulkAnnotations: (subjectType: string, subjectIds: string[]) =>
-    post<Record<string, AnnotationMap>>("/api/ontology/annotations/bulk", {
-      subject_type: subjectType,
-      subject_ids: subjectIds,
+    post<Record<string, AnnotationMap> | { annotations?: Record<string, AnnotationMap> }>(
+      "/api/ontology/annotations/bulk",
+      { subject_type: subjectType, subject_ids: subjectIds.map(String) },
+    ).then((r) => {
+      const wrapped = (r as { annotations?: unknown }).annotations;
+      return (
+        wrapped && typeof wrapped === "object" && !Array.isArray(wrapped) ? wrapped : r
+      ) as Record<string, AnnotationMap>;
     }),
   setAnnotations: (body: {
     subject_type: string;

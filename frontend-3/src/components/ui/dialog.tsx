@@ -37,6 +37,15 @@ function DialogOverlay({
   );
 }
 
+/**
+ * A caller's bare `max-w-*` (e.g. `max-w-2xl`) is meant as the dialog's desktop width, but the
+ * built-in `sm:max-w-lg` outranks a bare class at that breakpoint. Lift it to `sm:` so it wins
+ * there, while phones keep the full-width-minus-margin rule.
+ */
+function widthAtBreakpoint(className: string | undefined): string | undefined {
+  return className?.replace(/(^|\s)max-w-/g, "$1sm:max-w-");
+}
+
 function DialogContent({
   className,
   children,
@@ -51,8 +60,10 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
-          className,
+          // Never taller than the viewport: a dialog that grows (a resized textarea, a long form)
+          // scrolls inside itself so its lower fields and footer stay reachable.
+          "custom-scrollbar fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto overscroll-contain rounded-xl border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
+          widthAtBreakpoint(className),
         )}
         {...props}
       >

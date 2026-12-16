@@ -396,31 +396,33 @@ export function IndustryUsageDialog({
         {q.isLoading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : q.data?.usage.length ? (
-          <table className="w-full text-xs">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                <th className="py-1">Subject</th>
-                <th>Layer</th>
-                <th>How</th>
-                <th>When</th>
-              </tr>
-            </thead>
-            <tbody>
-              {q.data.usage.map((u) => (
-                <tr key={u.id} className="border-t border-border">
-                  <td className="py-1.5">
-                    {u.subject_type} ·{" "}
-                    <span className="font-mono">{u.subject_name || u.subject_id}</span>
-                  </td>
-                  <td>{u.layer}</td>
-                  <td>{u.how}</td>
-                  <td>
-                    <CreatedAt value={u.created_at} />
-                  </td>
+          <div className="custom-scrollbar overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-1">Subject</th>
+                  <th>Layer</th>
+                  <th>How</th>
+                  <th>When</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {q.data.usage.map((u) => (
+                  <tr key={u.id} className="border-t border-border">
+                    <td className="py-1.5">
+                      {u.subject_type} ·{" "}
+                      <span className="font-mono">{u.subject_name || u.subject_id}</span>
+                    </td>
+                    <td>{u.layer}</td>
+                    <td>{u.how}</td>
+                    <td>
+                      <CreatedAt value={u.created_at} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">Not used by any build yet.</p>
         )}

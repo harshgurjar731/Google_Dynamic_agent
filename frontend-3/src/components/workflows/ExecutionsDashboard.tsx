@@ -40,57 +40,59 @@ export function ExecutionRows({
 }) {
   return (
     <div className="overflow-hidden rounded-lg border border-border">
-      <table className="w-full text-xs">
-        <thead className="bg-muted/40 text-left text-muted-foreground">
-          <tr>
-            <th className="w-8 px-2 py-2" />
-            {showWorkflow && <th className="px-2 py-2 font-medium">Workflow</th>}
-            <th className="px-2 py-2 font-medium">Run</th>
-            <th className="px-2 py-2 font-medium">Status</th>
-            <th className="px-2 py-2 font-medium">Started</th>
-            <th className="px-2 py-2 text-right font-medium">Duration</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const running = !isTerminalStatus(String(r.status));
-            return (
-              <tr key={r.execution_id} className="border-t border-border hover:bg-accent/20">
-                <td className="px-2 py-1.5">
-                  {running ? (
-                    <TriStateBox
-                      checked={selected.has(r.execution_id)}
-                      onChange={() => onToggle(r.execution_id)}
-                      label="Select run"
-                    />
-                  ) : null}
-                </td>
-                {showWorkflow && <td className="px-2 py-1.5 font-mono">{r.workflow_name}</td>}
-                <td className="px-2 py-1.5">
-                  <Link
-                    to="/workflows/$workflowName/execute"
-                    params={{ workflowName: r.workflow_name }}
-                    search={{ execution: r.execution_id }}
-                    className="font-mono text-primary hover:underline"
-                  >
-                    {r.execution_id.slice(0, 18)}
-                    {r.execution_id.length > 18 ? "…" : ""}
-                  </Link>
-                </td>
-                <td className="px-2 py-1.5">
-                  <StatusPill identity={executionStatusIdentity(String(r.status))} size="xs" />
-                </td>
-                <td className="px-2 py-1.5 text-muted-foreground">
-                  {formatRelative(r.start_time)}
-                </td>
-                <td className="px-2 py-1.5 text-right font-mono">
-                  {formatDuration(r.duration_ms)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="custom-scrollbar overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead className="bg-muted/40 text-left text-muted-foreground">
+            <tr>
+              <th className="w-8 px-2 py-2" />
+              {showWorkflow && <th className="px-2 py-2 font-medium">Workflow</th>}
+              <th className="px-2 py-2 font-medium">Run</th>
+              <th className="px-2 py-2 font-medium">Status</th>
+              <th className="px-2 py-2 font-medium">Started</th>
+              <th className="px-2 py-2 text-right font-medium">Duration</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const running = !isTerminalStatus(String(r.status));
+              return (
+                <tr key={r.execution_id} className="border-t border-border hover:bg-accent/20">
+                  <td className="px-2 py-1.5">
+                    {running ? (
+                      <TriStateBox
+                        checked={selected.has(r.execution_id)}
+                        onChange={() => onToggle(r.execution_id)}
+                        label="Select run"
+                      />
+                    ) : null}
+                  </td>
+                  {showWorkflow && <td className="px-2 py-1.5 font-mono">{r.workflow_name}</td>}
+                  <td className="px-2 py-1.5">
+                    <Link
+                      to="/workflows/$workflowName/execute"
+                      params={{ workflowName: r.workflow_name }}
+                      search={{ execution: r.execution_id }}
+                      className="font-mono text-primary hover:underline"
+                    >
+                      {r.execution_id.slice(0, 18)}
+                      {r.execution_id.length > 18 ? "…" : ""}
+                    </Link>
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <StatusPill identity={executionStatusIdentity(String(r.status))} size="xs" />
+                  </td>
+                  <td className="px-2 py-1.5 text-muted-foreground">
+                    {formatRelative(r.start_time)}
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-mono">
+                    {formatDuration(r.duration_ms)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

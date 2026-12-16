@@ -217,7 +217,8 @@ async def search_actions(actor_ref: Optional[str] = None, kind: Optional[str] = 
 # --------------------------------------------------------------------------- routes
 @router.get("/status")
 async def status() -> Dict[str, Any]:
-    return {"enabled": tracing.enabled(), "service_name": settings.OBSERVABILITY_SERVICE_NAME,
+    return {"enabled": tracing.enabled(), "reason": tracing.off_reason(),
+            "service_name": settings.OBSERVABILITY_SERVICE_NAME,
             "environment": settings.OBSERVABILITY_ENVIRONMENT, "redaction": bool(settings.OBSERVABILITY_REDACT),
             "endpoint": tracing._endpoint(), "console_url": settings.OBSERVABILITY_CONSOLE_URL}
 

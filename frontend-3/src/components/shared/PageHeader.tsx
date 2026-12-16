@@ -17,13 +17,25 @@ export function PageHeader({
   className?: string | undefined;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-4", className)}>
-      <div className="min-w-0 space-y-1.5">
+    // Long identifiers (workflow and tool names) wrap instead of widening the page, and the
+    // actions wrap onto as many rows as they need: nothing here may force a horizontal scroll.
+    <div
+      className={cn("flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3", className)}
+    >
+      <div className="max-w-full min-w-0 flex-[1_1_22rem] space-y-1.5">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-        {description && <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>}
+        <h1 className="font-display text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
+          {title}
+        </h1>
+        {description && (
+          <div className="max-w-2xl text-sm [overflow-wrap:anywhere] text-muted-foreground">
+            {description}
+          </div>
+        )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{actions}</div>
+      )}
     </div>
   );
 }

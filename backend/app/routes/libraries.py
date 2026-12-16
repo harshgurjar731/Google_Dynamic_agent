@@ -8,6 +8,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.providers.errors import ProviderError
 from app.services import delete_rules, library_service
 
 router = APIRouter(prefix="/libraries", tags=["libraries"])
@@ -32,6 +33,11 @@ async def _do(action: str, aw: Awaitable[Any]) -> Any:
         return await aw
     except HTTPException:
         raise
+    except ProviderError as exc:
+        # The readable message (str() of an SDK error is a JSON envelope) and the provider's
+        # status, so a refused request reads as a 4xx with its guidance rather than a 500.
+        status = getattr(exc, "status_code", None) or exc.status or 500
+        raise HTTPException(status_code=int(status), detail=f"Failed to {action}: {exc.message}")
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=f"Failed to {action}: {exc}")
 

@@ -22,6 +22,26 @@ logger = logging.getLogger(__name__)
 CAPS_FILE = Path(__file__).with_name("model_capabilities.yaml")
 _PREFIXES = ("gemini-", "imagen-", "text-embedding", "gemini-embedding")
 LEVEL_ORDER = ("minimal", "low", "medium", "high", "xhigh")
+# Publisher-list entries that are not general chat or embedding models (speech, live audio,
+# robotics, computer use) or are experiments. A plain generateContent call to them fails with
+# "invalid argument", "no answer" or "not found", so they are only offered when the YAML lists
+# them on purpose.
+_SPECIALISED = ("-tts", "-live", "native-audio", "computer-use", "robotics", "-exp", "learnlm")
+
+
+def _offerable(mid: str) -> bool:
+    """Whether a model the publisher list reported (and the YAML does not describe) is offered."""
+    m = mid.lower()
+    if not m.startswith(_PREFIXES):
+        return False
+    if any(tag in m for tag in _SPECIALISED):
+        return False
+    # Undescribed previews come and go without notice (and were the "not found" ones).
+    return "preview" not in m
+
+
+def _generates_images(mid: str, caps: Dict[str, Any]) -> bool:
+    return bool(caps.get("image_generation")) or mid.startswith("imagen") or "-image" in mid
 
 
 @functools.lru_cache(maxsize=1)
@@ -96,7 +116,12 @@ def level_for_effort(model: Optional[str], effort: Optional[str]) -> Optional[st
 
 
 def _item(mid: str, caps: Dict[str, Any], remote: Any = None) -> Dict[str, Any]:
-    chat = not caps.get("embedding") and not caps.get("image_generation") and not mid.startswith(("text-embedding", "gemini-embedding", "imagen"))
+    chat = (
+        not caps.get("embedding")
+        and not _generates_images(mid, caps)
+        and "-tts" not in mid
+        and not mid.startswith(("text-embedding", "gemini-embedding", "imagen"))
+    )
     created = int(time.time())
     released = caps.get("released")
     if released:
@@ -149,7 +174,7 @@ def _list_sync(ctx: Any, first_page_only: bool = False, timeout_ms: Optional[int
     for m in pager:
         count += 1
         mid = _bare(getattr(m, "name", ""))
-        if mid in table or mid.startswith(_PREFIXES):
+        if mid in table or _offerable(mid):
             seen[mid] = _item(mid, capabilities(mid), m)
         if first_page_only and count >= 100:
             break

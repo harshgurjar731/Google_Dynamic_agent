@@ -90,33 +90,35 @@ function ParamTable({ tool }: { tool: Tool }) {
   const required = new Set(Array.isArray(schema.required) ? schema.required.map(String) : []);
   if (!entries.length) return <p className="text-sm text-muted-foreground">No parameters.</p>;
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="border-b border-border text-left text-[11px] text-muted-foreground uppercase">
-          <th className="py-1.5 pr-3 font-medium">Name</th>
-          <th className="py-1.5 pr-3 font-medium">Type</th>
-          <th className="py-1.5 font-medium">Description</th>
-        </tr>
-      </thead>
-      <tbody>
-        {entries.map(([name, p]) => (
-          <tr key={name} className="border-b border-border/50 align-top">
-            <td className="py-1.5 pr-3 font-mono text-xs">
-              {name}
-              {required.has(name) && <span className="text-red-400">*</span>}
-            </td>
-            <td className="py-1.5 pr-3 font-mono text-xs text-muted-foreground">
-              {Array.isArray(p["enum"])
-                ? (p["enum"] as unknown[]).map(String).join(" | ")
-                : String(p["type"] ?? "any")}
-            </td>
-            <td className="py-1.5 text-xs text-muted-foreground">
-              {String(p["description"] ?? "")}
-            </td>
+    <div className="custom-scrollbar overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-border text-left text-[11px] text-muted-foreground uppercase">
+            <th className="py-1.5 pr-3 font-medium">Name</th>
+            <th className="py-1.5 pr-3 font-medium">Type</th>
+            <th className="py-1.5 font-medium">Description</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {entries.map(([name, p]) => (
+            <tr key={name} className="border-b border-border/50 align-top">
+              <td className="py-1.5 pr-3 font-mono text-xs">
+                {name}
+                {required.has(name) && <span className="text-red-400">*</span>}
+              </td>
+              <td className="py-1.5 pr-3 font-mono text-xs text-muted-foreground">
+                {Array.isArray(p["enum"])
+                  ? (p["enum"] as unknown[]).map(String).join(" | ")
+                  : String(p["type"] ?? "any")}
+              </td>
+              <td className="py-1.5 text-xs text-muted-foreground">
+                {String(p["description"] ?? "")}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

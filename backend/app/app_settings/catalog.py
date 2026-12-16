@@ -104,6 +104,12 @@ def _parse_date(value: Any) -> Optional[datetime]:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+def is_retired(card: Dict[str, Any]) -> bool:
+    """Whether a catalog card's retirement (``deprecation``) date has passed."""
+    dep = _parse_date(card.get("deprecation"))
+    return dep is not None and dep <= datetime.now(timezone.utc)
+
+
 def model_status(model: Optional[str], capability: Optional[str] = None, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     from app.config import map_model_name
 

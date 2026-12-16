@@ -107,32 +107,34 @@ function TimeChart({ layers }: { layers: LayerRow[] }) {
 function LayerTable({ layers }: { layers: LayerRow[] }) {
   return (
     <div className="overflow-hidden rounded-lg border border-border">
-      <table className="w-full text-xs">
-        <thead className="bg-muted/40 text-left text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 font-medium">Layer</th>
-            <th className="px-3 py-2 font-medium">State</th>
-            <th className="px-3 py-2 font-medium">Runs</th>
-            <th className="px-3 py-2 text-right font-medium">Time</th>
-          </tr>
-        </thead>
-        <tbody>
-          {layers.map((l) => (
-            <tr key={`${l.group ?? ""}:${l.name}`} className="border-t border-border align-top">
-              <td className="px-3 py-2">
-                <p>{l.label || l.name}</p>
-                {l.summary && <p className="text-muted-foreground">{l.summary}</p>}
-                {l.error && <p className="text-red">{l.error}</p>}
-              </td>
-              <td className="px-3 py-2 capitalize">{l.state ?? "pending"}</td>
-              <td className="px-3 py-2 font-mono">{l.runs ?? 0}</td>
-              <td className="px-3 py-2 text-right font-mono">
-                {l.ms != null ? formatDuration(l.ms) : "—"}
-              </td>
+      <div className="custom-scrollbar overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead className="bg-muted/40 text-left text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 font-medium">Layer</th>
+              <th className="px-3 py-2 font-medium">State</th>
+              <th className="px-3 py-2 font-medium">Runs</th>
+              <th className="px-3 py-2 text-right font-medium">Time</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {layers.map((l) => (
+              <tr key={`${l.group ?? ""}:${l.name}`} className="border-t border-border align-top">
+                <td className="px-3 py-2">
+                  <p>{l.label || l.name}</p>
+                  {l.summary && <p className="text-muted-foreground">{l.summary}</p>}
+                  {l.error && <p className="text-red">{l.error}</p>}
+                </td>
+                <td className="px-3 py-2 capitalize">{l.state ?? "pending"}</td>
+                <td className="px-3 py-2 font-mono">{l.runs ?? 0}</td>
+                <td className="px-3 py-2 text-right font-mono">
+                  {l.ms != null ? formatDuration(l.ms) : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

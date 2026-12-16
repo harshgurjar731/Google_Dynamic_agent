@@ -165,6 +165,7 @@ async def public_config() -> Dict[str, Any]:
         "choices": [{"value": m, "label": model_label(m)} for m in choices],
         "catalog": [{"id": m.get("id"), "aliases": m.get("aliases") or [],
                      "max_context_length": m.get("max_context_length"), "deprecation": m.get("deprecation"),
+                     "retired": catalog.is_retired(m),
                      "capabilities": [k for k, v in (m.get("capabilities") or {}).items() if v]}
                     for m in data.get("models") or []],
     }

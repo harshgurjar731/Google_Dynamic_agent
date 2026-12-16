@@ -3,7 +3,7 @@
  * The phone drawer always shows labels; only the desktop rail collapses to icons. The section
  * holding the current page never folds away; without storage every section starts open.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { MessageSquare } from "lucide-react";
 
@@ -83,6 +83,13 @@ function NavBody({
     .filter((s) => s.type === "chat")
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 4);
+  const navRef = useRef<HTMLElement | null>(null);
+  const activeId = sections.flatMap((s) => s.items).find((i) => i.active)?.id ?? null;
+  // Keep the current page's entry in view; "nearest" leaves the scroll alone when it already is.
+  useEffect(() => {
+    const el = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    el?.scrollIntoView({ block: "nearest" });
+  }, [activeId, collapsed]);
   return (
     <div className="flex h-full flex-col">
       <div
@@ -110,7 +117,10 @@ function NavBody({
           <WorkspaceSwitcher />
         </div>
       )}
-      <nav className="custom-scrollbar flex-1 space-y-1 overflow-y-auto px-2 py-2">
+      <nav
+        ref={navRef}
+        className="custom-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-2 py-2"
+      >
         {sections.map(({ group, items }) => {
           const holdsActive = items.some((i) => i.active);
           const isFolded = folded.has(group.id) && !holdsActive;
@@ -163,7 +173,8 @@ export function Sidebar({
     <>
       <aside
         className={cn(
-          "relative hidden h-screen shrink-0 border-r border-border bg-sidebar md:block",
+          // Sticky and viewport-tall: the page scrolls, the menu stays put with its own scroll.
+          "sticky top-0 hidden h-dvh shrink-0 self-start border-r border-border bg-sidebar md:block",
           !resize.dragging && "transition-[width] duration-200",
         )}
         style={{ width: "var(--nav-w)" }}

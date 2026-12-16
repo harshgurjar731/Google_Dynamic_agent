@@ -134,8 +134,20 @@ _setup_lock = threading.Lock()
 _component = "api"
 
 
+_off_reason: Optional[str] = None
+
+
 def enabled() -> bool:
     return bool(getattr(settings, "OBSERVABILITY_ENABLED", True)) and _provider is not None
+
+
+def off_reason() -> Optional[str]:
+    """Why tracing is not running, in words an operator can act on; None while it runs."""
+    if enabled():
+        return None
+    if not getattr(settings, "OBSERVABILITY_ENABLED", True):
+        return "OBSERVABILITY_ENABLED is false in the backend environment."
+    return _off_reason or "The tracer has not started yet."
 
 
 def _endpoint() -> str:
@@ -323,8 +335,9 @@ class _WorkspaceRoutingExporter:
 
 def setup(component: str = "api") -> bool:
     """Idempotent; never raises. Needs ``OBSERVABILITY_ENABLED`` and platform credentials."""
-    global _provider, _component
+    global _provider, _component, _off_reason
     if not getattr(settings, "OBSERVABILITY_ENABLED", True):
+        _off_reason = "OBSERVABILITY_ENABLED is false in the backend environment."
         return False
     with _setup_lock:
         if _provider is not None:
@@ -339,6 +352,8 @@ def setup(component: str = "api") -> bool:
             ctx = pctx.platform_context()
             if not getattr(ctx, "project", None):
                 logger.info("Tracing is off: no platform Google Cloud project")
+                _off_reason = ("No Google Cloud project is configured for the platform "
+                               "(GOOGLE_CLOUD_PROJECT is empty).")
                 return False
             _component = component
             resource = Resource.create({
@@ -353,10 +368,12 @@ def setup(component: str = "api") -> bool:
             provider.add_span_processor(_ModelCallSteps())
             _provider = provider
             _install_log_capture()
+            _off_reason = None
             logger.info("Tracing to %s (component %s)", _endpoint(), component)
             return True
         except Exception as exc:  # noqa: BLE001
             logger.warning("Tracing is off: %s", exc)
+            _off_reason = f"The tracer failed to start: {type(exc).__name__}: {exc}"[:300]
             _provider = None
             return False
 

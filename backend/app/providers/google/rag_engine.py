@@ -22,7 +22,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from app.config import settings
-from app.providers.errors import NotFound, ProviderError, Unavailable, for_status, from_google_exception
+from app.providers.errors import (
+    InvalidRequest,
+    NotFound,
+    ProviderError,
+    Unavailable,
+    for_status,
+    from_google_exception,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -180,18 +187,42 @@ def _embedding_endpoint(ctx: Any) -> str:
     return model
 
 
-async def create_library(ctx: Any, name: str, description: str = "") -> Dict[str, Any]:
-    from app.providers.models import ProviderLibrary, new_id
+# Google refuses Spanner-mode RagManagedDb for new projects outside an allowlist and asks
+# for Serverless mode instead; these phrases mark that refusal.
+_SERVERLESS_HINTS = ("serverless mode", "spanner mode")
+SERVERLESS_GUIDANCE = (
+    "Google Cloud refused to create the library: this project's Vertex AI RAG Engine is in "
+    "Spanner mode, which new projects can only use in allowlisted regions. Switch the project "
+    "to Serverless mode in us-central1 (Google Cloud console > Vertex AI > RAG Engine > "
+    "Switch to Serverless, or deploy/gcp/rag_serverless.sh), set RAG_LOCATION=us-central1 "
+    "and RAG_VECTOR_DB=vertex_vector_search, restart the backend and try again."
+)
 
-    body = {
+
+def _needs_serverless(exc: ProviderError) -> bool:
+    text = f"{exc.message} {exc.details}".lower()
+    return any(h in text for h in _SERVERLESS_HINTS)
+
+
+def _corpus_body(ctx: Any, name: str, description: str, vector_db: str) -> Dict[str, Any]:
+    embed = {"vertexPredictionEndpoint": {"endpoint": _embedding_endpoint(ctx)}}
+    if vector_db == "vertex_vector_search":
+        # Serverless mode: RagManagedDb is not offered; the managed Vector Search store is.
+        vector: Dict[str, Any] = {"ragManagedVertexVectorSearch": {}}
+    else:
+        vector = {"ragManagedDb": {}}
+    return {
         "displayName": name[:128] or "library",
         "description": description or "",
-        "vectorDbConfig": {
-            "ragManagedDb": {},
-            "ragEmbeddingModelConfig": {"vertexPredictionEndpoint": {"endpoint": _embedding_endpoint(ctx)}},
-        },
+        "vectorDbConfig": {**vector, "ragEmbeddingModelConfig": embed},
     }
-    op = await _call(ctx, "POST", f"{_base(ctx)}/ragCorpora", body)
+
+
+async def _create_corpus(ctx: Any, name: str, description: str, vector_db: str) -> str:
+    # The managed Vector Search store is a v1beta1 field; the v1 API rejects it.
+    version = "v1beta1" if vector_db == "vertex_vector_search" else "v1"
+    base = _base(ctx).replace("/v1/", f"/{version}/", 1)
+    op = await _call(ctx, "POST", f"{base}/ragCorpora", _corpus_body(ctx, name, description, vector_db))
     try:
         done = await _wait_operation(ctx, op, timeout=120.0, interval=2.0)
     except TimeoutError:
@@ -199,6 +230,28 @@ async def create_library(ctx: Any, name: str, description: str = "") -> Dict[str
     corpus = (done.get("response") or {}).get("name")
     if not corpus:
         raise ProviderError(502, "operation_failed", "Google Cloud did not return the new library's corpus name.")
+    return corpus
+
+
+async def create_library(ctx: Any, name: str, description: str = "") -> Dict[str, Any]:
+    from app.providers.models import ProviderLibrary, new_id
+
+    mode = (getattr(settings, "RAG_VECTOR_DB", "auto") or "auto").strip().lower()
+    first = "vertex_vector_search" if mode == "vertex_vector_search" else "rag_managed_db"
+    try:
+        corpus = await _create_corpus(ctx, name, description, first)
+    except ProviderError as exc:
+        if not _needs_serverless(exc):
+            raise
+        if mode != "auto":
+            raise InvalidRequest(message=SERVERLESS_GUIDANCE, details={"google": exc.message}) from exc
+        logger.info("RAG Engine refused RagManagedDb (%s); retrying with Vector Search", exc.message)
+        try:
+            corpus = await _create_corpus(ctx, name, description, "vertex_vector_search")
+        except ProviderError as retry_exc:
+            raise InvalidRequest(
+                message=SERVERLESS_GUIDANCE, details={"google": exc.message, "retry": retry_exc.message}
+            ) from retry_exc
 
     def _save() -> Dict[str, Any]:
         db = _session()

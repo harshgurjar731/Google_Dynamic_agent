@@ -5,11 +5,12 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, CheckCircle2, CircleDashed, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, RefreshCw, XCircle } from "lucide-react";
 
 import { statusApi } from "@/api/auth";
 import { SYSTEM_STATUS_IDENTITY, type SystemStatus } from "@/components/layout/HealthIndicator";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -31,17 +32,50 @@ const STATE: Record<string, { icon: typeof CheckCircle2; tone: string; label: st
   off: { icon: CircleDashed, tone: "text-muted-foreground", label: "Turned off" },
 };
 
+const VERDICT_TONE: Record<string, { box: string; icon: typeof CheckCircle2; sub: string }> = {
+  operational: {
+    box: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+    icon: CheckCircle2,
+    sub: "Everything is working normally.",
+  },
+  degraded: {
+    box: "border-amber-500/30 bg-amber-500/10 text-amber-400",
+    icon: AlertTriangle,
+    sub: "The platform is live, but some features are affected. Details below.",
+  },
+  outage: {
+    box: "border-red-500/30 bg-red-500/10 text-red-400",
+    icon: XCircle,
+    sub: "The platform can't do its main work right now. Your administrator has the details.",
+  },
+};
+
 function Verdict({ status }: { status: SystemStatus }) {
   const identity = SYSTEM_STATUS_IDENTITY[status.status] ?? SYSTEM_STATUS_IDENTITY["unknown"]!;
+  const tone = VERDICT_TONE[status.status] ?? VERDICT_TONE["degraded"]!;
+  const Icon = tone.icon;
+  const headline =
+    status.status === "operational"
+      ? "Live — all systems operational"
+      : (status.headline ?? identity.label);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-5">
-      <div>
-        <p className="font-display text-xl font-bold">{status.headline ?? identity.label}</p>
-        {status.checked_at && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            Checked {new Date(status.checked_at * 1000).toLocaleTimeString()}
-          </p>
-        )}
+    <div
+      className={cn(
+        "flex flex-wrap items-start justify-between gap-3 rounded-xl border p-5",
+        tone.box,
+      )}
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <Icon className="mt-0.5 h-6 w-6 shrink-0" />
+        <div className="min-w-0">
+          <p className="text-lg font-semibold">{headline}</p>
+          <p className="mt-0.5 text-sm text-foreground/80">{tone.sub}</p>
+          {status.checked_at && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Last checked {new Date(status.checked_at * 1000).toLocaleTimeString()}
+            </p>
+          )}
+        </div>
       </div>
       <StatusPill identity={identity} />
     </div>
@@ -80,7 +114,12 @@ function StatusPage() {
       <PageHeader
         eyebrow="Status"
         title="System status"
-        description="Whether every part of the platform is working for you right now."
+        description={`${user?.workspace?.name ? `For your work in ${user.workspace.name}. ` : ""}Checked automatically every ${seconds} seconds.`}
+        actions={
+          <Button variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}>
+            <RefreshCw className={cn(q.isFetching && "animate-spin")} /> Check now
+          </Button>
+        }
       />
       {q.isLoading ? (
         <Skeleton className="h-48" />

@@ -157,10 +157,21 @@ export function SelectableItem<T>({
   const can = selection.enabled && selection.canSelect(item);
   const on = selection.isSelected(id);
   return (
-    <div className={cn("relative", on && "rounded-xl ring-2 ring-primary/60", className)}>
+    <div
+      className={cn("group/select relative", on && "rounded-xl ring-2 ring-primary/60", className)}
+    >
       {children}
       {can && (
-        <div className="absolute right-3 bottom-3 z-[1]">
+        // A corner badge outside the card's content, so it never covers the card's own actions.
+        // Shown on hover or focus, while anything is selected, and always on touch screens.
+        <div
+          className={cn(
+            "absolute -top-2 -left-2 z-[2] flex rounded-md border border-border bg-background p-1 shadow-sm transition-opacity",
+            on || selection.count > 0
+              ? "opacity-100"
+              : "opacity-0 group-hover/select:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100",
+          )}
+        >
           <TriStateBox
             checked={on}
             onChange={() => selection.toggle(id)}

@@ -457,7 +457,11 @@ function LogsPage() {
         <EmptyState
           icon={<ScrollText />}
           title="Tracing is turned off"
-          description={`Nothing is traced to ${PROVIDER.observability} yet. To turn it on, set OBSERVABILITY_ENABLED=true and GOOGLE_CLOUD_PROJECT in the backend environment and restart it.`}
+          description={
+            status.data?.reason
+              ? `Nothing is traced to ${PROVIDER.observability}. ${status.data.reason} Fix it in the backend environment and restart the backend.`
+              : `Nothing is traced to ${PROVIDER.observability} yet. To turn it on, set OBSERVABILITY_ENABLED=true and GOOGLE_CLOUD_PROJECT in the backend environment and restart it.`
+          }
         />
       ) : (
         <Tabs defaultValue="actions">

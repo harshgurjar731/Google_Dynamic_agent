@@ -173,6 +173,46 @@ def test_create_library_timeout_is_unavailable(rest, gcs, monkeypatch):
         run(rag_engine.create_library(make_ctx(), "Slow"))
 
 
+SPANNER_REFUSAL = ("For new projects, due to capacity limitation, using Spanner mode with RAG Engine is "
+                   "restricted to only allowlisted projects in the following regions: us-central1, us-east1, "
+                   "us-east4, europe-west1. Please switch to Serverless mode in us-central1")
+
+
+def _refuse_rag_managed_db(rest):
+    """Google refuses RagManagedDb (Spanner mode) and accepts the Vector Search store."""
+    from app.providers.errors import InvalidRequest
+
+    inner = rest.__call__
+
+    async def scripted(ctx, method, url, body=None, timeout=60.0):
+        if method == "POST" and url.endswith("/ragCorpora") and "ragManagedDb" in (body or {}).get("vectorDbConfig", {}):
+            rest.calls.append({"method": method, "url": url, "body": body})
+            raise InvalidRequest(message=SPANNER_REFUSAL)
+        return await inner(ctx, method, url, body, timeout)
+
+    return scripted
+
+
+def test_create_library_falls_back_to_serverless_vector_search(rest, gcs, monkeypatch):
+    monkeypatch.setattr(rag_engine, "_call", _refuse_rag_managed_db(rest))
+    lib = run(rag_engine.create_library(make_ctx(), "Science"))
+    assert lib["rag_corpus"] == CORPUS
+    posts = rest.matching("POST", "/ragCorpora")
+    assert [list(p["body"]["vectorDbConfig"])[0] for p in posts] == ["ragManagedDb", "ragManagedVertexVectorSearch"]
+    assert "/v1beta1/" in posts[1]["url"] and "/v1/" in posts[0]["url"]
+
+
+def test_create_library_pinned_mode_explains_serverless(rest, gcs, monkeypatch):
+    from app.providers.errors import InvalidRequest
+
+    monkeypatch.setattr(rag_engine, "_call", _refuse_rag_managed_db(rest))
+    monkeypatch.setattr(rag_engine.settings, "RAG_VECTOR_DB", "rag_managed_db", raising=False)
+    with pytest.raises(InvalidRequest) as err:
+        run(rag_engine.create_library(make_ctx(), "Science"))
+    assert "Serverless mode" in err.value.message and "RAG_VECTOR_DB" in err.value.message
+    assert len(rest.matching("POST", "/ragCorpora")) == 1
+
+
 def test_libraries_are_workspace_scoped(rest, gcs):
     lib = run(rag_engine.create_library(make_ctx("ws_a"), "A"))
     assert run(rag_engine.list_libraries(make_ctx("ws_b"))) == []

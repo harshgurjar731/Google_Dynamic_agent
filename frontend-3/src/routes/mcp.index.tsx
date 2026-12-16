@@ -102,7 +102,7 @@ function McpIndexPage() {
       <PageHeader
         eyebrow="Integrations"
         title="MCP Servers"
-        description="Model Context Protocol servers the platform talks to. Their tools can be run here and given to agents."
+        description="Model Context Protocol servers the Tool Service talks to. Their tools can be run here and given to agents. Connectors in the Connector Registry are listed separately; add one here from its card there."
         actions={
           <div className="flex gap-2">
             <Button
