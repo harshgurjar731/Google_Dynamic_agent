@@ -65,6 +65,13 @@ export function ModelUsageMap({ sections }: { sections: SettingSection[] }) {
   );
 }
 
+const KIND_LABEL: Record<string, string> = {
+  chat: "Text & chat",
+  image: "Image generation",
+  embedding: "Embeddings",
+  other: "Other",
+};
+
 export function ModelCatalogBrowser({ models }: { models: CatalogModel[] }) {
   const [q, setQ] = useState("");
   const [cap, setCap] = useState<string | null>(null);
@@ -81,14 +88,16 @@ export function ModelCatalogBrowser({ models }: { models: CatalogModel[] }) {
       ].sort(),
     [models],
   );
-  const shown = models.filter(
-    (m) =>
-      (!q ||
-        `${m.id} ${m.name} ${m.description} ${m.aliases.join(" ")}`
-          .toLowerCase()
-          .includes(q.toLowerCase())) &&
-      (!cap || m.capabilities[cap]),
-  );
+  const shown = models
+    .filter(
+      (m) =>
+        (!q ||
+          `${m.id} ${m.name} ${m.description} ${m.best_for ?? ""} ${m.aliases.join(" ")}`
+            .toLowerCase()
+            .includes(q.toLowerCase())) &&
+        (!cap || m.capabilities[cap]),
+    )
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.id.localeCompare(b.id));
   return (
     <div className="space-y-3">
       <div className="relative">
@@ -120,8 +129,19 @@ export function ModelCatalogBrowser({ models }: { models: CatalogModel[] }) {
       <ul className="max-h-[480px] divide-y divide-border overflow-y-auto rounded-lg border border-border">
         {shown.map((m) => (
           <li key={m.id} className="space-y-0.5 px-3 py-2">
-            <p className="flex items-center gap-2">
-              <span className="font-mono text-sm">{m.id}</span>
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium">{m.name || m.id}</span>
+              <span className="font-mono text-[11px] text-muted-foreground">{m.id}</span>
+              {m.kind && (
+                <span className="rounded border border-border px-1.5 text-[10px] text-muted-foreground">
+                  {KIND_LABEL[m.kind] ?? m.kind}
+                </span>
+              )}
+              {m.tier && (
+                <span className="rounded bg-primary/10 px-1.5 text-[10px] text-primary">
+                  {m.tier} tier
+                </span>
+              )}
               {m.deprecation && (
                 <span className="rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-300">
                   deprecated
@@ -129,8 +149,12 @@ export function ModelCatalogBrowser({ models }: { models: CatalogModel[] }) {
                 </span>
               )}
             </p>
-            {m.description && (
-              <p className="line-clamp-2 text-xs text-muted-foreground">{m.description}</p>
+            {m.description && <p className="text-xs text-muted-foreground">{m.description}</p>}
+            {m.best_for && (
+              <p className="text-xs">
+                <span className="text-muted-foreground">Best for: </span>
+                {m.best_for}
+              </p>
             )}
             <ModelFacts model={m} />
           </li>

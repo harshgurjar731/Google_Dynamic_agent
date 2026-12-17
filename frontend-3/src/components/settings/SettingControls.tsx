@@ -20,8 +20,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { ACCENTS } from "@/lib/uiConfig";
 import { cn } from "@/lib/utils";
 
+import { ModelCombobox, type PickerModel } from "@/components/shared/ModelPicker";
+
 import { NavLayoutEditor } from "./NavLayoutEditor";
-import { displayValue, formatContext, sameValue, supports } from "./settingsModel";
+import {
+  CAPABILITY_LABELS,
+  capabilityFlag,
+  displayValue,
+  formatContext,
+  isRetired,
+  sameValue,
+  supports,
+} from "./settingsModel";
 
 export function SourceChip({
   source,
@@ -105,20 +115,71 @@ export function ModelWarning({
       </p>
     );
   if (!catalog.size) return null;
-  const card = catalog.get(value);
+  const card = catalog.get(value.includes("/") ? (value.split("/").pop() ?? value) : value);
   if (!card)
     return (
       <p className="text-xs text-amber-300">
         '{value}' is not in the Vertex AI model list for this project
       </p>
     );
+  if (isRetired(card))
+    return (
+      <p className="text-xs text-red-400">
+        {card.name} was retired and no longer answers
+        {card.deprecation_replacement_model ? ` — use ${card.deprecation_replacement_model}` : ""}.
+      </p>
+    );
   if (item.capability && !supports(card, item.capability))
     return (
       <p className="text-xs text-red-400">
-        '{value}' does not support {item.capability}
+        {card.name} cannot do {CAPABILITY_LABELS[item.capability] ?? item.capability}
+        {card.kind === "embedding"
+          ? " (it is an embedding model)"
+          : card.kind === "image"
+            ? " (it is an image-generation model)"
+            : ""}
+        .
       </p>
     );
-  return <ModelFacts model={card} />;
+  return null;
+}
+
+/** A catalog card as a picker row. */
+function toPicker(m: CatalogModel): PickerModel {
+  return {
+    id: m.id,
+    label: m.name || m.id,
+    capabilities: Object.entries(m.capabilities)
+      .filter(([, v]) => v)
+      .map(([k]) => k),
+    context: m.max_context_length,
+    deprecated: !!m.deprecation,
+    description: m.description,
+    bestFor: m.best_for,
+    tier: m.tier,
+    aliases: m.aliases,
+  };
+}
+
+/**
+ * The models a setting may use: current (not retired), able to do the setting's job
+ * (`capability`: chat, embedding, image generation, ...), not blocked for it; best first.
+ * The saved value is kept even when it no longer qualifies, so it still shows (with a warning).
+ */
+export function modelsForSetting(
+  item: Pick<SettingItem, "capability" | "exclude_models">,
+  catalog: Map<string, CatalogModel>,
+  keep: string[] = [],
+): PickerModel[] {
+  const cards = [...new Map([...catalog.values()].map((m) => [m.id, m])).values()];
+  return cards
+    .filter(
+      (m) =>
+        keep.includes(m.id) ||
+        (!isRetired(m) && !isExcludedModel(m.id, item) && supports(m, item.capability)),
+    )
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.id.localeCompare(b.id))
+    .map(toPicker);
 }
 
 function ModelInput({
@@ -132,25 +193,26 @@ function ModelInput({
   onChange: (v: string) => void;
   catalog: Map<string, CatalogModel>;
 }) {
-  const listId = `models-${item.target}-${item.key}`;
-  const ids = [...new Set([...catalog.values()].map((m) => m.id))]
-    .filter((id) => !isExcludedModel(id, item) && supports(catalog.get(id), item.capability))
-    .sort();
+  const card = catalog.get(value.includes("/") ? (value.split("/").pop() ?? value) : value);
+  const models = modelsForSetting(item, catalog, card ? [card.id] : []);
+  const need = item.capability ? CAPABILITY_LABELS[item.capability] : undefined;
   return (
     <div className="space-y-1">
-      <Input
-        list={listId}
-        className="font-mono text-xs"
+      <ModelCombobox
         value={value}
-        placeholder={item.allow_none ? "none" : "gemini-…"}
-        onChange={(e) => onChange(e.target.value.trim())}
+        onChange={onChange}
+        models={models}
+        capability={capabilityFlag(item.capability)}
+        allowNone={item.allow_none}
+        noneLabel="None — no fallback"
+        allowCustom
+        placeholder={catalog.size ? "Choose a model" : "Refresh the model list first"}
       />
-      <datalist id={listId}>
-        {item.allow_none && <option value="none" />}
-        {ids.map((id) => (
-          <option key={id} value={id} />
-        ))}
-      </datalist>
+      {need && (
+        <p className="text-[10px] text-muted-foreground">
+          Showing the {models.length} model{models.length === 1 ? "" : "s"} that can do {need}.
+        </p>
+      )}
       <ModelWarning item={item} value={value} catalog={catalog} />
     </div>
   );
@@ -167,46 +229,47 @@ export function ModelListInput({
   onChange: (v: string[]) => void;
   catalog: Map<string, CatalogModel>;
 }) {
-  const [adding, setAdding] = useState("");
-  const add = () => {
-    const v = adding.trim();
-    if (v && !value.includes(v)) onChange([...value, v]);
-    setAdding("");
-  };
+  const available = modelsForSetting(item, catalog).filter((m) => !value.includes(m.id));
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap gap-1">
-        {value.map((m) => (
-          <span
-            key={m}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px]",
-              catalog.size && !catalog.get(m)
-                ? "border-amber-500/40 text-amber-300"
-                : "border-border",
-            )}
-          >
-            {m}
-            <button
-              type="button"
-              aria-label={`Remove ${m}`}
-              onClick={() => onChange(value.filter((x) => x !== m))}
+        {value.map((m) => {
+          const card = catalog.get(m);
+          const bad =
+            catalog.size > 0 && (!card || isRetired(card) || !supports(card, item.capability));
+          return (
+            <span
+              key={m}
+              title={card?.description || m}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]",
+                bad ? "border-amber-500/40 text-amber-300" : "border-border",
+              )}
             >
-              <X className="h-3 w-3" />
-            </button>
-          </span>
-        ))}
+              {card?.name ?? m}
+              {card && card.name !== m && (
+                <span className="font-mono text-[10px] text-muted-foreground">{m}</span>
+              )}
+              <button
+                type="button"
+                aria-label={`Remove ${m}`}
+                onClick={() => onChange(value.filter((x) => x !== m))}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          );
+        })}
       </div>
-      <div className="flex gap-1.5">
-        <ModelInput item={item} value={adding} onChange={setAdding} catalog={catalog} />
-        <button
-          type="button"
-          className="rounded-md border border-border px-3 text-xs"
-          onClick={add}
-        >
-          Add
-        </button>
-      </div>
+      <ModelCombobox
+        value=""
+        onChange={(id) => id && !value.includes(id) && onChange([...value, id])}
+        models={available}
+        capability={capabilityFlag(item.capability)}
+        placeholder="Add a model…"
+        allowCustom
+        showDetails={false}
+      />
     </div>
   );
 }

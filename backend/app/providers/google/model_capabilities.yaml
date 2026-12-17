@@ -1,19 +1,30 @@
-# Capability, context-length, thinking and lifecycle table for the Google models the
-# app uses (the Vertex list API does not report all of this). Operator-edited.
+# The Google models the app offers, with the facts the Vertex list API does not report:
+# display name, what the model is for, capabilities, context, thinking and lifecycle.
+# Operator-edited. Entries are listed best-first inside each kind; the Settings page and
+# the model pickers keep this order.
 #
+# Ids, names and descriptions: Google's own model list (google-genai 3.6.1,
+# `_gaos/types/interactions/model.py`), checked 2026-12-17. A model the live Vertex list
+# reports but this file does not describe is still offered when it is a plain chat or
+# embedding model (see models_catalog._offerable); add it here to give it a description.
+#
+# kind:      chat | image | embedding   (what a setting may use it for)
 # thinking:  budget -> ThinkingConfig.thinking_budget (Gemini 2.5)
 #            level  -> ThinkingConfig.thinking_level  (Gemini 3.x / 4; never sent with a budget)
 #            none   -> no thinking config at all
 # levels:    the thinking levels the model accepts, lowest first; reasoning_effort maps
 #            none->lowest, low->low, medium->medium, high->high (nearest accepted level).
-# Verify every value against Google's model pages at build time; dates change.
-# Build 2026-12-02: the 3.x/4 entries record context sizes and accepted thinking
-# levels as ASSUMPTIONS (no live project at build time); confirm on the VM with
-# `scripts/verify_google_setup.py --models` and adjust here.
+# Context sizes and thinking levels of the 3.x / 4 entries are assumptions until confirmed
+# on the VM with `scripts/verify_google_setup.py --models`.
 models:
-  gemini-4-argon:
-    label: Gemini 4 Argon
-    tier: large
+  # ------------------------------------------------------------------ chat: Gemini 4
+  gemini-4-carbon:
+    label: Gemini 4 Carbon
+    kind: chat
+    description: >-
+      Google's most capable reasoning model, built for sustained agentic coding, multimodal
+      knowledge work, scientific discovery and cybersecurity defense.
+    best_for: The hardest reasoning and long agentic jobs, when cost and speed matter least.
     context: 1048576
     max_output: 65536
     vision: true
@@ -24,15 +35,84 @@ models:
     reasoning: true
     thinking: level
     levels: [low, medium, high]
-    thinking_min: low
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  gemini-4-argon:
+    label: Gemini 4 Argon
+    kind: chat
+    tier: large
+    description: >-
+      Google's frontier model, built to solve the hardest problems with depth and precision
+      across real-world software engineering and knowledge work.
+    best_for: Planning, judgement, code and anything that reasons over many facts (the large tier).
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [low, medium, high]
     released: "2026-10-13"
     deprecation: null
     replacement: null
     aliases: [large, reasoning, default-large-latest]
 
+  gemini-4-neon:
+    label: Gemini 4 Neon
+    kind: chat
+    description: >-
+      Frontier-level intelligence with fast end-to-end task completion across complex software
+      engineering, analytical and science workflows.
+    best_for: Frontier quality with faster turnaround than Argon.
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [low, medium, high]
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  gemini-4-hydrogen:
+    label: Gemini 4 Hydrogen
+    kind: chat
+    description: >-
+      Frontier-level intelligence built for fast, dependable execution across coding, agentic
+      workflows and multimodal knowledge work.
+    best_for: Dependable agent and tool-calling work at frontier quality.
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [low, medium, high]
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  # ------------------------------------------------------------------ chat: Gemini 3.x Flash
   gemini-3.8-flash:
     label: Gemini 3.8 Flash
+    kind: chat
     tier: medium
+    description: >-
+      Google's most intelligent Flash model, engineered for long-horizon software engineering,
+      autonomous agents and complex enterprise workflows.
+    best_for: The everyday default for agents, planning steps and chat (the medium tier).
     context: 1048576
     max_output: 65536
     vision: true
@@ -43,15 +123,18 @@ models:
     reasoning: true
     thinking: level
     levels: [minimal, low, medium, high]
-    thinking_min: minimal
     released: "2026-09-02"
     deprecation: null
     replacement: null
     aliases: [medium, default-medium-latest]
 
-  gemini-3.5-flash-lite:
-    label: Gemini 3.5 Flash-Lite
-    tier: small
+  gemini-3.7-flash:
+    label: Gemini 3.7 Flash
+    kind: chat
+    description: >-
+      High-speed, efficient Flash model built for everyday coding, agentic tool use and
+      reliable multi-step execution.
+    best_for: Fast tool-using agents when 3.8 Flash is not needed.
     context: 1048576
     max_output: 65536
     vision: true
@@ -62,15 +145,104 @@ models:
     reasoning: true
     thinking: level
     levels: [minimal, low, medium, high]
-    thinking_min: minimal
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  gemini-3.6-flash:
+    label: Gemini 3.6 Flash
+    kind: chat
+    description: >-
+      Previous-generation Flash model, balancing speed and multimodal capabilities across
+      general agentic and everyday tasks.
+    best_for: General tasks on an older, stable Flash model.
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [minimal, low, medium, high]
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  gemini-3.5-flash:
+    label: Gemini 3.5 Flash
+    kind: chat
+    description: >-
+      Earlier Flash model, built for speed and foundational performance across routine,
+      high-throughput workloads.
+    best_for: Routine, high-volume work.
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [minimal, low, medium, high]
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  # ------------------------------------------------------------------ chat: Flash-Lite
+  gemini-3.5-flash-lite:
+    label: Gemini 3.5 Flash-Lite
+    kind: chat
+    tier: small
+    description: >-
+      Google's fastest, most cost-effective 3.5 model for high-throughput execution.
+    best_for: Classification, moderation, extraction and short fixed outputs (the small tier).
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [minimal, low, medium, high]
     default_thinking: minimal
     released: "2026-07-21"
     deprecation: null
     replacement: null
     aliases: [small, default-small-latest]
 
+  gemini-3.1-flash-lite:
+    label: Gemini 3.1 Flash-Lite
+    kind: chat
+    description: >-
+      Google's most cost-efficient model, optimised for high-volume agentic tasks, translation
+      and simple data processing.
+    best_for: The cheapest option for very high volumes of simple work.
+    context: 1048576
+    max_output: 65536
+    vision: true
+    audio: true
+    document: true
+    function_calling: true
+    json_schema: true
+    reasoning: true
+    thinking: level
+    levels: [minimal, low, medium, high]
+    default_thinking: minimal
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  # ------------------------------------------------------------------ image generation
   gemini-3.1-flash-image:
     label: Gemini 3.1 Flash Image
+    kind: image
+    description: Fast native image generation and editing from text and images.
+    best_for: The image_generation tool.
     context: 65536
     vision: true
     image_generation: true
@@ -82,8 +254,62 @@ models:
     replacement: null
     aliases: []
 
+  gemini-3-pro-image:
+    label: Gemini 3 Pro Image
+    kind: image
+    description: Highest-quality native image generation and editing, slower than Flash Image.
+    best_for: Images where quality matters more than speed.
+    context: 65536
+    vision: true
+    image_generation: true
+    function_calling: false
+    json_schema: false
+    reasoning: false
+    thinking: none
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  gemini-3.1-flash-lite-image:
+    label: Gemini 3.1 Flash-Lite Image
+    kind: image
+    description: Lowest-cost native image generation for high volumes.
+    best_for: Many simple images at low cost.
+    context: 65536
+    vision: true
+    image_generation: true
+    function_calling: false
+    json_schema: false
+    reasoning: false
+    thinking: none
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  gemini-nano-banana-2.1:
+    label: Gemini Nano Banana 2.1
+    kind: image
+    description: Conversational image generation and editing model.
+    best_for: Interactive image edits.
+    context: 65536
+    vision: true
+    image_generation: true
+    function_calling: false
+    json_schema: false
+    reasoning: false
+    thinking: none
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  # ------------------------------------------------------------------ embeddings
   gemini-embedding-001:
     label: Gemini Embedding 001
+    kind: embedding
+    description: >-
+      Multilingual text embeddings (up to 3072 dimensions) for search, retrieval and
+      clustering.
+    best_for: Knowledge search and RAG libraries.
     embedding: true
     input_tokens: 2048
     dimensions: [128, 256, 512, 768, 1024, 1536, 3072]
@@ -92,10 +318,24 @@ models:
     replacement: null
     aliases: []
 
+  text-embedding-005:
+    label: Text Embedding 005
+    kind: embedding
+    description: English and code text embeddings (768 dimensions); older than Gemini Embedding.
+    best_for: Existing English-only indexes.
+    embedding: true
+    input_tokens: 2048
+    thinking: none
+    deprecation: "2027-04-01"
+    replacement: gemini-embedding-001
+    aliases: []
+
   # ------------------------------------------------------------------ retired (kept so old
   # agent records and settings show a clear "retired" state and their replacement)
   gemini-2.5-pro:
     label: Gemini 2.5 Pro
+    kind: chat
+    description: Retired. Use Gemini 4 Argon.
     context: 1048576
     vision: true
     audio: true
@@ -112,6 +352,8 @@ models:
 
   gemini-2.5-flash:
     label: Gemini 2.5 Flash
+    kind: chat
+    description: Retired. Use Gemini 3.8 Flash.
     context: 1048576
     vision: true
     audio: true
@@ -128,6 +370,8 @@ models:
 
   gemini-2.5-flash-lite:
     label: Gemini 2.5 Flash-Lite
+    kind: chat
+    description: Retired. Use Gemini 3.5 Flash-Lite.
     context: 1048576
     vision: true
     audio: true
@@ -143,17 +387,10 @@ models:
     replacement: gemini-3.5-flash-lite
     aliases: []
 
-  text-embedding-005:
-    label: Text Embedding 005
-    embedding: true
-    input_tokens: 2048
-    thinking: none
-    deprecation: "2027-04-01"
-    replacement: gemini-embedding-001
-    aliases: []
-
   imagen-4.0-generate-001:
     label: Imagen 4
+    kind: image
+    description: Retired. Use Gemini 3.1 Flash Image.
     image_generation: true
     thinking: none
     deprecation: "2026-06-30"

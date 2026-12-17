@@ -63,25 +63,26 @@ def _m(key: str, label: str, description: str, used_in: List[str], section: str 
 
 DEFS: List[SettingDef] = [
     # ------------------------------------------------------------------ models
-    _m("ORCHESTRATOR_MODEL", "Planning model", "Model for planning decisions that name no route.", ["backend/app/core/decision.py"], impact="Every planning step without its own route."),
+    _m("ORCHESTRATOR_MODEL", "Planning model", "Model for planning decisions that name no route.", ["backend/app/core/decision.py"], impact="Every planning step without its own route.", capability="chat"),
     _d("ORCHESTRATOR_REASONING_EFFORT", "models", "Planning reasoning effort", "Thinking effort for planning decisions; mapped to the model's thinking level.", "enum",
        options=["high", "medium", "low", "none"], used_in=["backend/app/core/decision.py"], impact="Higher is slower and usually more correct."),
-    _m("ORCHESTRATOR_FALLBACK_MODEL", "Planning fallback model", "Used when the planning model fails or is too slow.", ["backend/app/core/decision.py"]),
-    _m("DEFAULT_AGENT_MODEL", "Default agent model", "Model for agents whose definition names no model.", ["backend/app/config.py", "backend/app/layers/agent_layer.py"]),
-    _m("AGENT_FALLBACK_MODEL", "Agent fallback model", "Used when an agent's model is unavailable.", ["backend/app/services/agent_service.py"]),
+    _m("ORCHESTRATOR_FALLBACK_MODEL", "Planning fallback model", "Used when the planning model fails or is too slow.", ["backend/app/core/decision.py"], capability="chat"),
+    _m("DEFAULT_AGENT_MODEL", "Default agent model", "Model for agents whose definition names no model.", ["backend/app/config.py", "backend/app/layers/agent_layer.py"], capability="function_calling"),
+    _m("AGENT_FALLBACK_MODEL", "Agent fallback model", "Used when an agent's model is unavailable.", ["backend/app/services/agent_service.py"], capability="function_calling"),
     _d("AGENT_MODEL_HEALTH_CHECK", "models", "Check agent models", "Ping each agent model before a run and switch to the fallback when it does not answer.", "bool",
        used_in=["backend/app/services/agent_service.py"]),
-    _m("AGENT_MODEL_LARGE", "Large tier model", "The model behind the 'large' tier.", _MODEL_FILES),
-    _m("AGENT_MODEL_MEDIUM", "Medium tier model", "The model behind the 'medium' tier.", _MODEL_FILES),
-    _m("AGENT_MODEL_SMALL", "Small tier model", "The model behind the 'small' tier.", _MODEL_FILES),
-    _m("AGENT_MODEL_REASONING", "Reasoning model", "The model behind the 'reasoning' alias.", _MODEL_FILES),
-    _d("AGENT_MODEL_CHOICES", "models", "Models agents may use", "The models designers and forms can pick for agents.", "model_list", used_in=_MODEL_FILES + ["frontend/src/routes/agents"]),
-    _m("CHAT_DEFAULT_MODEL", "Chat model", "Default model on the chat page.", ["backend/app/routes/conversations.py"]),
-    _m("RAG_EXTRACTION_MODEL", "Document extraction model", "Extracts entities and relations from documents for graph search.", ["backend/app/rag/extraction.py"]),
-    _m("REFLECTION_MODEL", "Reflection model", "Reviews run results against the goal.", ["backend/app/layers/reflection_layer.py"]),
-    _m("OCR_FALLBACK_MODEL", "OCR fallback model", "Gemini model used when Document AI is not configured or fails.", ["backend/app/providers/google/ocr.py"], section="knowledge"),
-    _m("MODERATION_MODEL", "Guardrail classifier", "Scores text against guardrail categories.", ["backend/app/providers/google/safety.py"], section="safety"),
-    _m("IMAGE_MODEL", "Image model", "Gemini image model behind the image_generation tool.", ["backend/app/providers/google/builtin_tools.py"]),
+    _m("AGENT_MODEL_LARGE", "Large tier model", "The model behind the 'large' tier.", _MODEL_FILES, capability="function_calling"),
+    _m("AGENT_MODEL_MEDIUM", "Medium tier model", "The model behind the 'medium' tier.", _MODEL_FILES, capability="function_calling"),
+    _m("AGENT_MODEL_SMALL", "Small tier model", "The model behind the 'small' tier.", _MODEL_FILES, capability="function_calling"),
+    _m("AGENT_MODEL_REASONING", "Reasoning model", "The model behind the 'reasoning' alias.", _MODEL_FILES, capability="reasoning"),
+    _d("AGENT_MODEL_CHOICES", "models", "Models agents may use", "The models designers, forms and the playground offer first.", "model_list",
+       capability="function_calling", used_in=_MODEL_FILES + ["frontend-3/src/routes/agents.$id.tsx", "frontend-3/src/routes/playground.tsx"]),
+    _m("CHAT_DEFAULT_MODEL", "Chat model", "Default model on the chat page.", ["backend/app/routes/conversations.py"], capability="chat"),
+    _m("RAG_EXTRACTION_MODEL", "Document extraction model", "Extracts entities and relations from documents for graph search.", ["backend/app/rag/extraction.py"], capability="json"),
+    _m("REFLECTION_MODEL", "Reflection model", "Reviews run results against the goal.", ["backend/app/layers/reflection_layer.py"], capability="chat"),
+    _m("OCR_FALLBACK_MODEL", "OCR fallback model", "Gemini model used when Document AI is not configured or fails.", ["backend/app/providers/google/ocr.py"], section="knowledge", capability="ocr"),
+    _m("MODERATION_MODEL", "Guardrail classifier", "Scores text against guardrail categories.", ["backend/app/providers/google/safety.py"], section="safety", capability="moderation"),
+    _m("IMAGE_MODEL", "Image model", "Gemini image model behind the image_generation tool.", ["backend/app/providers/google/builtin_tools.py"], capability="image_generation"),
     _d("MODEL_ALIASES", "models", "Model aliases", "JSON map from tier names to Gemini ids (set in .env).", "json", editable=False, apply="restart", used_in=["backend/app/config.py"]),
     _d("THINKING_BUDGETS", "models", "Thinking budgets", "Reasoning effort to thinking budget for budget-mode models (set in .env).", "json", editable=False, apply="restart",
        used_in=["backend/app/providers/google/llm.py"]),
@@ -178,7 +179,7 @@ DEFS: List[SettingDef] = [
     _d("TEMPORAL_UI_URL", "workflows", "Workflow UI link", "Base URL for 'open in workflow UI' links.", used_in=["backend/app/providers/temporal/executions.py"]),
     # ------------------------------------------------------------------ rag
     _d("RAG_LOCATION", "rag", "RAG Engine region", "Region of the document library corpora.", apply="restart", used_in=["backend/app/providers/google/rag_engine.py"]),
-    _d("RAG_EMBEDDING_MODEL", "rag", "Corpus embedding model", "Embedding model for new libraries (fixed per corpus at creation).", used_in=["backend/app/providers/google/rag_engine.py"]),
+    _d("RAG_EMBEDDING_MODEL", "rag", "Corpus embedding model", "Embedding model for new libraries (fixed per corpus at creation).", "model", capability="embedding", used_in=["backend/app/providers/google/rag_engine.py"]),
     _d("RAG_CHUNK_SIZE", "rag", "Import chunk size", "Tokens per chunk when documents are imported into a library.", "int", minimum=100, maximum=4096, unit="tokens",
        used_in=["backend/app/providers/google/rag_engine.py"]),
     _d("RAG_IMPORT_CHUNK_OVERLAP", "rag", "Import chunk overlap", "Tokens shared by neighbouring chunks at import.", "int", minimum=0, maximum=1000, unit="tokens",
@@ -202,12 +203,12 @@ DEFS: List[SettingDef] = [
     _d("DOCAI_LOCATION", "knowledge", "Document AI location", "Document AI multi-region (us or eu).", apply="restart", used_in=["backend/app/providers/google/ocr.py"]),
     _d("DOCAI_LAYOUT_PROCESSOR_ID", "knowledge", "Layout Parser processor", "Processor id for PDF, Office and HTML documents.", used_in=["backend/app/providers/google/ocr.py"]),
     _d("DOCAI_OCR_PROCESSOR_ID", "knowledge", "OCR processor", "Enterprise OCR processor id for images and scans.", used_in=["backend/app/providers/google/ocr.py"]),
-    _d("KNOWLEDGE_EMBED_MODEL", "knowledge", "Embedding model", "Embedding model for knowledge and guidance search.", used_in=["backend/app/providers/google/embeddings.py"]),
+    _d("KNOWLEDGE_EMBED_MODEL", "knowledge", "Embedding model", "Embedding model for knowledge and guidance search. Changing it needs a re-embed (scripts/reembed_all.py).", "model", capability="embedding", used_in=["backend/app/providers/google/embeddings.py"]),
     _d("EMBED_DIMENSIONS", "knowledge", "Embedding size", "Vector length; fixed once vectors are stored (re-embed to change).", "int", minimum=128, maximum=3072,
        apply="restart", used_in=["backend/app/providers/google/embeddings.py"]),
     _d("EMBED_CONCURRENCY", "knowledge", "Parallel embeddings", "Embedding requests sent at the same time.", "int", minimum=1, maximum=64, used_in=["backend/app/providers/google/embeddings.py"]),
     _d("KNOWLEDGE_OCR_MODEL", "knowledge", "OCR label", "Label recorded for OCR results.", used_in=["backend/app/knowledge/ingest.py"]),
-    _m("KNOWLEDGE_DISTILL_MODEL", "Guidance distillation model", "Distils uploaded guidance sources (guidance only).", ["backend/app/knowledge/distill.py"], section="knowledge"),
+    _m("KNOWLEDGE_DISTILL_MODEL", "Guidance distillation model", "Distils uploaded guidance sources (guidance only).", ["backend/app/knowledge/distill.py"], section="knowledge", capability="chat"),
     _d("KNOWLEDGE_SOURCE_MAX_MB", "knowledge", "Guidance source size", "Largest guidance source accepted (guidance only).", "int", minimum=1, maximum=500, unit="MB",
        used_in=["backend/app/routes/knowledge.py"]),
     # ------------------------------------------------------------------ safety
@@ -320,7 +321,7 @@ DEFS: List[SettingDef] = [
     _d("INDUSTRY_SOURCE_MAX_MB", "industry_sources", "Max document size", "Largest industry source accepted.", "int", minimum=1, maximum=500, unit="MB",
        used_in=["backend/app/routes/knowledge.py"]),
     _d("INDUSTRY_MAX_EXCERPTS", "industry_sources", "Excerpts read", "Most excerpts read from one source.", "int", minimum=1, maximum=500, used_in=["backend/app/knowledge/industry_sources.py"]),
-    _m("INDUSTRY_DISTILL_MODEL", "Extraction model", "Distils industry sources into knowledge items.", ["backend/app/knowledge/industry_sources.py"], section="industry_sources"),
+    _m("INDUSTRY_DISTILL_MODEL", "Extraction model", "Distils industry sources into knowledge items.", ["backend/app/knowledge/industry_sources.py"], section="industry_sources", capability="chat"),
     # ------------------------------------------------------------------ ui design
     _d("UI_ACCENT", "ui_design", "Accent colour", "Accent colour of the interface.", "enum", default="ember",
        options=["ember", "indigo", "violet", "blue", "cyan", "emerald", "amber", "rose"], used_in=["frontend/src/components/layout/AppConfigApplier.tsx"]),
@@ -475,14 +476,14 @@ def _route_defs() -> List[SettingDef]:
         title, job, where = _ROUTE_JOBS.get(role, (role.replace("_", " ").title(), "", "backend/app/llm_routes.py"))
         prefix = f"ROUTE_{role.upper()}"
         used = [where, "backend/app/llm_routes.py"]
-        out.append(_d(f"{prefix}_MODEL", "model_routes", "Model", job, "model", default=base.model, group=title, used_in=used, **_code_guard(role)))
+        out.append(_d(f"{prefix}_MODEL", "model_routes", "Model", job, "model", default=base.model, capability="json", group=title, used_in=used, **_code_guard(role)))
         out.append(_d(f"{prefix}_EFFORT", "model_routes", "Reasoning effort", "Thinking effort; 'omit' sends none.", "enum",
                       default=base.reasoning_effort or "omit", options=list(_EFFORT_LABELS), option_labels=dict(_EFFORT_LABELS), group=title, used_in=used))
         out.append(_d(f"{prefix}_TIMEOUT_MS", "model_routes", "Timeout", "Longest one call may take.", "int", default=base.timeout_ms,
                       minimum=5000, maximum=1800000, unit="ms", group=title, used_in=used,
                       low_effect=ROUTE_TIMEOUT_EFFECT[0], high_effect=ROUTE_TIMEOUT_EFFECT[1]))
         out.append(_d(f"{prefix}_FALLBACK", "model_routes", "Fallback model", "Model tried when the main one fails; 'none' disables it.", "model",
-                      default=base.fallback_model or "none", allow_none=True, group=title, used_in=used, **_code_guard(role)))
+                      default=base.fallback_model or "none", allow_none=True, capability="json", group=title, used_in=used, **_code_guard(role)))
     return out
 
 

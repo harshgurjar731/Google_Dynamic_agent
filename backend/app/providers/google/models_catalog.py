@@ -26,7 +26,8 @@ LEVEL_ORDER = ("minimal", "low", "medium", "high", "xhigh")
 # robotics, computer use) or are experiments. A plain generateContent call to them fails with
 # "invalid argument", "no answer" or "not found", so they are only offered when the YAML lists
 # them on purpose.
-_SPECIALISED = ("-tts", "-live", "native-audio", "computer-use", "robotics", "-exp", "learnlm")
+_SPECIALISED = ("-tts", "-live", "native-audio", "computer-use", "robotics", "-exp", "learnlm",
+                "transcribe", "omni", "customtools")
 
 
 def _offerable(mid: str) -> bool:
@@ -42,6 +43,19 @@ def _offerable(mid: str) -> bool:
 
 def _generates_images(mid: str, caps: Dict[str, Any]) -> bool:
     return bool(caps.get("image_generation")) or mid.startswith("imagen") or "-image" in mid
+
+
+def kind_of(mid: str, caps: Dict[str, Any]) -> str:
+    """``chat`` | ``image`` | ``embedding`` | ``other``: what a setting may use the model for."""
+    if caps.get("kind"):
+        return str(caps["kind"])
+    if caps.get("embedding") or mid.startswith(("text-embedding", "gemini-embedding")):
+        return "embedding"
+    if _generates_images(mid, caps):
+        return "image"
+    if "-tts" in mid:
+        return "other"
+    return "chat"
 
 
 @functools.lru_cache(maxsize=1)
@@ -115,13 +129,15 @@ def level_for_effort(model: Optional[str], effort: Optional[str]) -> Optional[st
     return best
 
 
+def _order(mid: str) -> int:
+    """Position in the YAML (best first inside each kind); undescribed models go last."""
+    keys = list(_table())
+    return keys.index(mid) if mid in keys else len(keys)
+
+
 def _item(mid: str, caps: Dict[str, Any], remote: Any = None) -> Dict[str, Any]:
-    chat = (
-        not caps.get("embedding")
-        and not _generates_images(mid, caps)
-        and "-tts" not in mid
-        and not mid.startswith(("text-embedding", "gemini-embedding", "imagen"))
-    )
+    kind = kind_of(mid, caps)
+    chat = kind == "chat"
     created = int(time.time())
     released = caps.get("released")
     if released:
@@ -129,13 +145,20 @@ def _item(mid: str, caps: Dict[str, Any], remote: Any = None) -> Dict[str, Any]:
             created = int(time.mktime(time.strptime(str(released), "%Y-%m-%d")))
         except ValueError:
             pass
+    remote_name = getattr(remote, "display_name", None) if remote is not None else None
+    remote_desc = getattr(remote, "description", None) if remote is not None else None
     return {
         "id": mid,
         "object": "model",
         "created": created,
         "owned_by": "google",
-        "name": caps.get("label") or (getattr(remote, "display_name", None) if remote is not None else None) or mid,
-        "description": (getattr(remote, "description", None) if remote is not None else None) or caps.get("label") or "",
+        "name": caps.get("label") or remote_name or mid,
+        # Google's own wording in the YAML wins: the publisher list often has none.
+        "description": " ".join(str(caps.get("description") or remote_desc or "").split()),
+        "best_for": caps.get("best_for") or "",
+        "kind": kind,
+        "tier": caps.get("tier"),
+        "order": _order(mid),
         "max_context_length": int(caps.get("context") or getattr(remote, "input_token_limit", 0) or 0),
         "aliases": list(caps.get("aliases") or []),
         "deprecation": caps.get("deprecation"),
@@ -143,17 +166,19 @@ def _item(mid: str, caps: Dict[str, Any], remote: Any = None) -> Dict[str, Any]:
         "default_model_temperature": 1.0 if chat else None,
         "type": "base",
         "capabilities": {
-            "completion_chat": bool(chat),
+            "completion_chat": chat,
             "completion_fim": False,
-            "function_calling": bool(caps.get("function_calling", chat)),
+            "function_calling": chat and bool(caps.get("function_calling", True)),
             "fine_tuning": False,
             "vision": bool(caps.get("vision", False)),
             "classification": False,
-            "ocr": bool(caps.get("document", False)),
+            "ocr": chat and bool(caps.get("document", False)),
             "audio": bool(caps.get("audio", False)),
             "document": bool(caps.get("document", False)),
-            "json_schema": bool(caps.get("json_schema", chat)),
-            "reasoning": bool(caps.get("reasoning", False)),
+            "json_schema": chat and bool(caps.get("json_schema", True)),
+            "reasoning": chat and bool(caps.get("reasoning", False)),
+            "embedding": kind == "embedding",
+            "image_generation": kind == "image",
         },
     }
 
@@ -182,7 +207,7 @@ def _list_sync(ctx: Any, first_page_only: bool = False, timeout_ms: Optional[int
     # listed so settings validate and the UI can show their state.
     for mid, caps in table.items():
         seen.setdefault(mid, _item(mid, caps))
-    return sorted(seen.values(), key=lambda x: x["id"])
+    return sorted(seen.values(), key=lambda x: (x["order"], x["id"]))
 
 
 async def list_models_async(ctx: Any) -> List[Dict[str, Any]]:

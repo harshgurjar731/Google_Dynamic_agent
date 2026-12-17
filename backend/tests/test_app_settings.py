@@ -216,7 +216,7 @@ def test_model_status_flags_deprecated_unknown_and_incapable_models(canned_catal
     assert catalog.model_status("gemini-soon")["status"] == "deprecated"
     assert catalog.model_status("gemini-imaginary")["status"] == "unknown"
     incapable = catalog.model_status("text-embed", "chat")
-    assert incapable["status"] == "incapable" and "does not support chat" in incapable["message"]
+    assert incapable["status"] == "incapable" and "cannot do text chat" in incapable["message"]
     assert catalog.model_status("gemini-new", data={"models": []})["status"] == "unchecked"
 
 

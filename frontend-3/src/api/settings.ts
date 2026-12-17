@@ -16,7 +16,12 @@ export interface ModelStatus {
   replacement?: string | null | undefined;
   date?: string | undefined;
   capability?: string | undefined;
+  /** The replacement is the review's pick (fits the setting), not Google's named successor. */
+  suggested?: boolean | undefined;
 }
+
+/** What a setting uses a model for; the catalog groups models the same way. */
+export type ModelKind = "chat" | "image" | "embedding" | "other";
 
 /** `SettingsStore.describe` (backend core.py; the Tool Service mirrors it). */
 export interface SettingItem {
@@ -81,6 +86,13 @@ export interface CatalogModel {
   id: string;
   name: string;
   description: string;
+  /** One line on the jobs the model suits. */
+  best_for?: string | undefined;
+  kind?: ModelKind | string | undefined;
+  /** large | medium | small when the model backs a tier. */
+  tier?: string | null | undefined;
+  /** Catalog position, best first inside each kind. */
+  order?: number | undefined;
   type: string;
   owned_by: string;
   created?: unknown;
@@ -122,6 +134,13 @@ export interface ModelChoice {
 
 export interface PublicCatalogModel {
   id: string;
+  name?: string | undefined;
+  description?: string | undefined;
+  best_for?: string | undefined;
+  kind?: ModelKind | string | undefined;
+  tier?: string | null | undefined;
+  order?: number | undefined;
+  replacement?: string | null | undefined;
   aliases: string[];
   max_context_length?: number | null | undefined;
   deprecation?: unknown;
@@ -140,6 +159,7 @@ export interface PublicConfig {
         large?: string | undefined;
         medium?: string | undefined;
         small?: string | undefined;
+        moderation_model?: string | undefined;
         catalog?: PublicCatalogModel[] | undefined;
       }
     | undefined;

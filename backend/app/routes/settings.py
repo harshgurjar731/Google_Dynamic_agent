@@ -155,6 +155,12 @@ async def public_config() -> Dict[str, Any]:
     store = get_store()
     data = catalog.load()
     choices = [m.strip() for m in str(store.value("AGENT_MODEL_CHOICES") or "").split(",") if m.strip()]
+    cards = catalog.index(data)
+
+    def label(mid: str) -> str:
+        card = cards.get(mid)
+        return (card or {}).get("name") or model_label(mid)
+
     models = {
         "default_agent_model": store.value("DEFAULT_AGENT_MODEL"),
         "chat_default_model": store.value("CHAT_DEFAULT_MODEL"),
@@ -162,12 +168,17 @@ async def public_config() -> Dict[str, Any]:
         "large": store.value("AGENT_MODEL_LARGE"),
         "medium": store.value("AGENT_MODEL_MEDIUM"),
         "small": store.value("AGENT_MODEL_SMALL"),
-        "choices": [{"value": m, "label": model_label(m)} for m in choices],
-        "catalog": [{"id": m.get("id"), "aliases": m.get("aliases") or [],
+        "moderation_model": store.value("MODERATION_MODEL"),
+        "choices": [{"value": m, "label": label(m)} for m in choices],
+        "catalog": [{"id": m.get("id"), "name": m.get("name") or m.get("id"),
+                     "description": m.get("description") or "", "best_for": m.get("best_for") or "",
+                     "kind": m.get("kind") or "chat", "tier": m.get("tier"), "order": m.get("order", 999),
+                     "aliases": m.get("aliases") or [],
                      "max_context_length": m.get("max_context_length"), "deprecation": m.get("deprecation"),
+                     "replacement": m.get("deprecation_replacement_model"),
                      "retired": catalog.is_retired(m),
                      "capabilities": [k for k, v in (m.get("capabilities") or {}).items() if v]}
-                    for m in data.get("models") or []],
+                    for m in sorted(data.get("models") or [], key=lambda c: (c.get("order", 999), c.get("id") or ""))],
     }
     ui = {k: store.value(k) for k in store.defs if k.startswith("UI_")}
     return {"models": models, "ui": ui, "catalog": _catalog_meta(data)}

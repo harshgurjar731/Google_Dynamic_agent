@@ -73,9 +73,9 @@ NAMING:
 
 _MODEL_SELECTION_TABLE = """MODEL SELECTION:
 | model | use for | default temperature |
-| gemini-2.5-pro | reasoning, analysis, judgement, long or complex instructions | 0.2 |
-| gemini-2.5-flash | general tasks, drafting, summarising, conversation | 0.4 |
-| gemini-2.5-flash-lite | classification, extraction, moderation, routing, short fixed outputs | 0.2 |
+| gemini-4-argon | reasoning, analysis, judgement, long or complex instructions | 0.2 |
+| gemini-3.8-flash | general tasks, drafting, summarising, conversation | 0.4 |
+| gemini-3.5-flash-lite | classification, extraction, moderation, routing, short fixed outputs | 0.2 |
 
 TEMPERATURE BY TASK:
 - classification, moderation, extraction, validation, calculation: 0.0–0.2
@@ -84,11 +84,11 @@ TEMPERATURE BY TASK:
 - creative writing, brainstorming: 0.6–0.8
 
 PRIORITY RULES:
-1. Safety and moderation agents use gemini-2.5-flash-lite at 0.0–0.1.
-2. Anything that decides, approves, scores or reasons over several facts uses gemini-2.5-pro.
-3. High-volume, simple, fixed-format work uses gemini-2.5-flash-lite.
-4. User-facing conversation and drafting use gemini-2.5-flash.
-5. When in doubt → gemini-2.5-pro, temperature 0.3."""
+1. Safety and moderation agents use gemini-3.5-flash-lite at 0.0–0.1.
+2. Anything that decides, approves, scores or reasons over several facts uses gemini-4-argon.
+3. High-volume, simple, fixed-format work uses gemini-3.5-flash-lite.
+4. User-facing conversation and drafting use gemini-3.8-flash.
+5. When in doubt → gemini-4-argon, temperature 0.3."""
 
 _TOOL_SAFETY_BLOCKLIST = "<<TOOL_SAFETY_RULES>>"
 

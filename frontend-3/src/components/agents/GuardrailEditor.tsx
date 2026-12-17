@@ -3,9 +3,11 @@
  * The backend keeps the first guardrail entry; v2 has the full category list, v1 the older one.
  * A threshold of 1 never blocks; lower blocks sooner.
  */
+import { ModelPicker } from "@/components/shared/ModelPicker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { useModelConfig } from "@/lib/models";
 import type {
   GuardrailCategoryThresholds,
   GuardrailConfig,
@@ -52,7 +54,8 @@ const HELP: Record<string, string> = {
   jailbreaking: "Attempts to override the assistant's instructions.",
 };
 
-export const DEFAULT_MODERATION_MODEL = "gemini-2.5-flash-lite";
+/** The backend's MODERATION_MODEL default (the small tier); 2.5 Flash-Lite is retired. */
+export const DEFAULT_MODERATION_MODEL = "gemini-3.5-flash-lite";
 
 export function emptyModeration(): GuardrailModerationConfig {
   return {
@@ -75,6 +78,7 @@ export function GuardrailEditor({
   value: GuardrailConfig[] | null | undefined;
   onChange: (next: GuardrailConfig[] | null) => void;
 }) {
+  const models = useModelConfig();
   const entry = value?.[0] ?? null;
   const enabled = !!entry;
   const version = activeVersion(entry);
@@ -123,11 +127,12 @@ export function GuardrailEditor({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label className="text-xs">Moderation model</Label>
-              <Input
-                value={mod.model_name ?? ""}
-                placeholder={DEFAULT_MODERATION_MODEL}
-                className="h-8 font-mono text-xs"
-                onChange={(e) => write({ ...mod, model_name: e.target.value || null })}
+              <ModelPicker
+                value={mod.model_name || models.moderationModel}
+                onChange={(m) => write({ ...mod, model_name: m || null })}
+                choices={[]}
+                catalog={models.allModels}
+                capability="completion_chat"
               />
             </div>
             <div className="space-y-2 pt-5">

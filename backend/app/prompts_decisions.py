@@ -140,12 +140,12 @@ MODEL_SELECTION_SYSTEM_PROMPT = """You choose the model and temperature for a ne
 """ + _MODEL_SELECTION_TABLE + """
 
 Additional rules:
-- Structured output, chain-of-thought reasoning, writing code or reconciling several sources require the large tier (gemini-2.5-pro).
+- Structured output, chain-of-thought reasoning, writing code or reconciling several sources require the large tier (gemini-4-argon).
 - Risky domains (health, finance, legal, personal data) take a temperature at the low end of the range.
 - When torn between two models, choose the more capable one.
 
 Return JSON:
-{"model": "gemini-2.5-pro | gemini-2.5-flash | gemini-2.5-flash-lite",
+{"model": "gemini-4-argon | gemini-3.8-flash | gemini-3.5-flash-lite",
  "temperature": 0.2,
  "reasoning": "..."}""" + _SINGLE_DECISION_CONTRACT
 

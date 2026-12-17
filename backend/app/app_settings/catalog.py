@@ -22,13 +22,30 @@ logger = logging.getLogger(__name__)
 _BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FETCH_TIMEOUT = 30.0
 LOOP_SECONDS = 3600
+# A setting's ``capability`` (what the model is used for) -> the catalog card flag it needs.
 CAPABILITY_FLAGS = {
     "chat": "completion_chat",
     "function_calling": "function_calling",
-    "moderation": "moderation",
+    "json": "json_schema",
+    "moderation": "completion_chat",
     "ocr": "ocr",
+    "document": "document",
     "vision": "vision",
     "reasoning": "reasoning",
+    "embedding": "embedding",
+    "image_generation": "image_generation",
+}
+CAPABILITY_LABELS = {
+    "chat": "text chat",
+    "function_calling": "tool calling",
+    "json": "structured JSON output",
+    "moderation": "text classification",
+    "ocr": "reading PDFs and scans",
+    "document": "reading documents",
+    "vision": "images as input",
+    "reasoning": "thinking",
+    "embedding": "embeddings",
+    "image_generation": "image generation",
 }
 _lock: Optional[asyncio.Lock] = None
 
@@ -47,6 +64,10 @@ def _normalise(card: Dict[str, Any]) -> Dict[str, Any]:
         "id": card.get("id"),
         "name": card.get("name") or card.get("id"),
         "description": card.get("description") or "",
+        "best_for": card.get("best_for") or "",
+        "kind": card.get("kind") or "chat",
+        "tier": card.get("tier"),
+        "order": card.get("order", 999),
         "type": card.get("type") or "base",
         "owned_by": card.get("owned_by") or "google",
         "created": card.get("created"),
@@ -59,6 +80,36 @@ def _normalise(card: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _enrich(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Re-apply ``model_capabilities.yaml`` to a cached list, so a list fetched by an older
+    build (or before the YAML was edited) still shows current names, descriptions, kinds and
+    lifecycle without a refresh. Models the YAML does not describe keep their cached card."""
+    models = data.get("models") or []
+    if not models:
+        return data
+    try:
+        from app.providers.google import models_catalog as mc
+    except Exception:  # pragma: no cover - provider package unavailable
+        return data
+    out: Dict[str, Dict[str, Any]] = {}
+    for card in models:
+        mid = card.get("id")
+        if not mid:
+            continue
+        caps = mc.capabilities(mid)
+        if caps and caps.get("id", mid) == mid:
+            fresh = _normalise(mc._item(mid, caps))
+            fresh["max_context_length"] = fresh.get("max_context_length") or card.get("max_context_length")
+            out[mid] = fresh
+        else:
+            kind = mc.kind_of(mid, {})
+            out[mid] = _normalise({**card, "kind": card.get("kind") or kind, "name": card.get("name") or mid})
+    for mid, caps in mc._table().items():
+        out.setdefault(mid, _normalise(mc._item(mid, caps)))
+    data["models"] = sorted(out.values(), key=lambda c: (c.get("order", 999), c.get("id") or ""))
+    return data
+
+
 def load() -> Dict[str, Any]:
     try:
         with open(_path(), "r", encoding="utf-8") as fh:
@@ -66,7 +117,7 @@ def load() -> Dict[str, Any]:
         if isinstance(data, dict):
             base = _empty()
             base.update(data)
-            return base
+            return _enrich(base)
     except FileNotFoundError:
         pass
     except Exception as exc:
@@ -110,30 +161,58 @@ def is_retired(card: Dict[str, Any]) -> bool:
     return dep is not None and dep <= datetime.now(timezone.utc)
 
 
+def bare(model: Optional[str]) -> str:
+    """``publishers/google/models/x`` and ``projects/.../models/x`` -> ``x``."""
+    m = str(model or "").strip()
+    return m.rsplit("/", 1)[-1] if "/" in m else m
+
+
+def supports(card: Dict[str, Any], capability: Optional[str]) -> bool:
+    if not capability:
+        return True
+    flag = CAPABILITY_FLAGS.get(capability, capability)
+    return bool((card.get("capabilities") or {}).get(flag))
+
+
 def model_status(model: Optional[str], capability: Optional[str] = None, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     from app.config import map_model_name
 
     data = data or load()
     if not data.get("models"):
         return {"status": "unchecked", "model": model, "message": "The model list has not been fetched yet."}
-    name = map_model_name(model) if model else model
+    name = map_model_name(bare(model)) if model else model
     card = index(data).get(name or "")
     if card is None:
         return {"status": "unknown", "model": model, "message": f"'{model}' is not in the Vertex AI model list for this project"}
     dep = _parse_date(card.get("deprecation"))
     replacement = card.get("deprecation_replacement_model")
+    retired = dep is not None and dep <= datetime.now(timezone.utc)
+    # A model that cannot do the job is the bigger problem than a future retirement date.
+    if not retired and capability and not supports(card, capability):
+        need = CAPABILITY_LABELS.get(capability, capability)
+        what = {"image": "an image-generation model", "embedding": "an embedding model"}.get(card.get("kind") or "")
+        return {"status": "incapable", "model": model, "capability": capability,
+                "message": f"'{model}' cannot do {need}" + (f" (it is {what})" if what else "")}
     if dep is not None:
-        retired = dep <= datetime.now(timezone.utc)
         status = "retired" if retired else "deprecated"
         msg = f"'{model}' {'was retired' if retired else 'is deprecated and retires'} on {dep.date().isoformat()}"
         if replacement:
             msg += f"; use {replacement}"
         return {"status": status, "model": model, "message": msg, "replacement": replacement, "date": dep.date().isoformat()}
-    if capability:
-        flag = CAPABILITY_FLAGS.get(capability, capability)
-        if not (card.get("capabilities") or {}).get(flag):
-            return {"status": "incapable", "model": model, "message": f"'{model}' does not support {capability}", "capability": capability}
     return {"status": "ok", "model": model}
+
+
+def suggest(capability: Optional[str], default: Any = None, data: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """The model to switch a setting to: its own default when that still answers and fits,
+    else the first catalog model that fits (the catalog is best-first), preferring models
+    with no retirement date over ones that retire later. Previews are never suggested."""
+    data = data or load()
+    if default and str(default).lower() != "none" and model_status(str(default), capability, data)["status"] in ("ok", "deprecated"):
+        return str(default)
+    fitting = [c for c in data.get("models") or []
+               if supports(c, capability) and not is_retired(c) and "preview" not in str(c.get("id") or "")]
+    fitting.sort(key=lambda c: (bool(c.get("deprecation")), c.get("order", 999), c.get("id") or ""))
+    return fitting[0].get("id") if fitting else None
 
 
 async def fetch() -> List[Dict[str, Any]]:
@@ -177,6 +256,18 @@ def _capability_for(defn: Any) -> Optional[str]:
     return getattr(defn, "capability", None) or "chat"
 
 
+def _with_suggestion(st: Dict[str, Any], capability: Optional[str], default: Any, data: Dict[str, Any]) -> Dict[str, Any]:
+    """Unknown or unsuitable models (and deprecated ones Google names no successor for)
+    get a fitting model to switch to, so the review can fix every issue it finds."""
+    if st.get("replacement"):
+        return st
+    pick = suggest(capability, default, data)
+    if not pick or pick == st.get("model"):
+        return st
+    msg = st.get("message") or st["status"]
+    return {**st, "replacement": pick, "suggested": True, "message": f"{msg}; suggested: {pick}"}
+
+
 async def review(apply: bool = False) -> Dict[str, Any]:
     from app.app_settings.store import get_store
 
@@ -196,8 +287,9 @@ async def review(apply: bool = False) -> Dict[str, Any]:
             st = model_status(name, _capability_for(defn), data)
             if st["status"] in ("ok", "unchecked"):
                 continue
+            st = _with_suggestion(st, _capability_for(defn), store._builtin.get(key, defn.default), data)
             issues.append({"target": "backend", "key": key, "label": defn.label, **st})
-            if apply and defn.type == "model" and st["status"] in ("deprecated", "retired") and st.get("replacement"):
+            if apply and defn.type == "model" and st["status"] in ("deprecated", "retired") and st.get("replacement") and not st.get("suggested"):
                 backend_changes[key] = st["replacement"]
                 upgraded.append({"target": "backend", "key": key, "from": name, "to": st["replacement"]})
     if backend_changes:
@@ -220,8 +312,9 @@ async def review(apply: bool = False) -> Dict[str, Any]:
                     st = model_status(name, s.get("capability") or "chat", data)
                     if st["status"] in ("ok", "unchecked"):
                         continue
+                    st = _with_suggestion(st, s.get("capability") or "chat", s.get("default"), data)
                     issues.append({"target": "tool_service", "key": s.get("key"), "label": s.get("label"), **st})
-                    if apply and s.get("type") == "model" and st["status"] in ("deprecated", "retired") and st.get("replacement"):
+                    if apply and s.get("type") == "model" and st["status"] in ("deprecated", "retired") and st.get("replacement") and not st.get("suggested"):
                         ts_changes[s["key"]] = st["replacement"]
         if ts_changes:
             try:

@@ -9,15 +9,51 @@ export function splitDraftKey(k: string): { target: SettingTarget; key: string }
   return { target: k.slice(0, i) as SettingTarget, key: k.slice(i + 1) };
 }
 
-/** Whether a catalog model has a capability flag (the backend's CAPABILITY_FLAGS names). */
+/** A setting's `capability` → the catalog flag it needs (mirrors the backend's CAPABILITY_FLAGS). */
+export const CAPABILITY_FLAGS: Record<string, string> = {
+  chat: "completion_chat",
+  function_calling: "function_calling",
+  json: "json_schema",
+  moderation: "completion_chat",
+  ocr: "ocr",
+  document: "document",
+  vision: "vision",
+  reasoning: "reasoning",
+  embedding: "embedding",
+  image_generation: "image_generation",
+};
+
+/** What a setting's `capability` means, for messages. */
+export const CAPABILITY_LABELS: Record<string, string> = {
+  chat: "text chat",
+  function_calling: "tool calling",
+  json: "structured JSON output",
+  moderation: "text classification",
+  ocr: "reading PDFs and scans",
+  document: "reading documents",
+  vision: "images as input",
+  reasoning: "thinking",
+  embedding: "embeddings",
+  image_generation: "image generation",
+};
+
+export const capabilityFlag = (capability: string | null | undefined) =>
+  capability ? (CAPABILITY_FLAGS[capability] ?? capability) : undefined;
+
+/** Whether a catalog model can do what a setting needs (the backend's `catalog.supports`). */
 export function supports(
   model: CatalogModel | null | undefined,
   capability: string | null | undefined,
 ): boolean {
   if (!model) return false;
   if (!capability) return true;
-  const flag = capability === "chat" ? "chat" : capability;
-  return !!model.capabilities[flag] || !!model.capabilities[capability];
+  return !!model.capabilities[capabilityFlag(capability)!];
+}
+
+/** The retirement date has passed: calls to the model fail. */
+export function isRetired(model: Pick<CatalogModel, "deprecation"> | null | undefined): boolean {
+  const t = model?.deprecation ? Date.parse(model.deprecation) : NaN;
+  return !Number.isNaN(t) && t <= Date.now();
 }
 
 /** id and every alias → the model card. */
