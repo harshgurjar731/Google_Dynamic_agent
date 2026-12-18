@@ -42,7 +42,8 @@ def _offerable(mid: str) -> bool:
 
 
 def _generates_images(mid: str, caps: Dict[str, Any]) -> bool:
-    return bool(caps.get("image_generation")) or mid.startswith("imagen") or "-image" in mid
+    # "Nano Banana" is Google's name for its Gemini image models; their ids carry no "-image".
+    return bool(caps.get("image_generation")) or mid.startswith("imagen") or "-image" in mid or "nano-banana" in mid
 
 
 def kind_of(mid: str, caps: Dict[str, Any]) -> str:

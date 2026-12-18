@@ -54,8 +54,8 @@ const HELP: Record<string, string> = {
   jailbreaking: "Attempts to override the assistant's instructions.",
 };
 
-/** The backend's MODERATION_MODEL default (the small tier); 2.5 Flash-Lite is retired. */
-export const DEFAULT_MODERATION_MODEL = "gemini-3.5-flash-lite";
+/** The backend's MODERATION_MODEL default; used only before the public config loads. */
+export const DEFAULT_MODERATION_MODEL = "gemini-4-argon";
 
 export function emptyModeration(): GuardrailModerationConfig {
   return {

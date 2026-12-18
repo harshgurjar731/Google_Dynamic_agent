@@ -40,17 +40,22 @@ def _r(role: str, effort: Optional[str], seconds: int) -> ModelRoute:
     return ModelRoute(role=role, model=PRIMARY, reasoning_effort=effort, timeout_ms=seconds * 1000, fallback_model=FALLBACK)
 
 
+# The deployed instance's Settings (2026-12-17): the request, policy, reuse and spec
+# revision jobs run on Gemini 4 Neon, and the long jobs may take up to 30 minutes.
+NEON = "gemini-4-neon"
+LONG = 1800
+
 _ROUTES: Dict[str, ModelRoute] = {
     r.role: r
     for r in (
-        _r("need_normalise", None, 90),
-        _r("policy_gate", None, 90),
-        _r("reuse_resolution", None, 120),
-        _r("spec_author", "high", 240),
-        _r("spec_revision", "high", 240),
+        replace(_r("need_normalise", None, LONG), model=NEON),
+        replace(_r("policy_gate", "high", LONG), model=NEON),
+        replace(_r("reuse_resolution", None, 120), model=NEON),
+        _r("spec_author", "high", LONG),
+        replace(_r("spec_revision", "high", LONG), model=NEON),
         _r("capability_gap", "high", 180),
         _r("prerequisite_analysis", None, 120),
-        _r("input_schema", "high", 240),
+        _r("input_schema", "high", LONG),
         _r("workflow_revision", "high", 240),
         _r("database_query", "high", 180),
         _r("argument_wiring", "high", 180),

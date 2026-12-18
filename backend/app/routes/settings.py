@@ -154,7 +154,11 @@ async def review_models(apply: bool = False) -> Dict[str, Any]:
 async def public_config() -> Dict[str, Any]:
     store = get_store()
     data = catalog.load()
-    choices = [m.strip() for m in str(store.value("AGENT_MODEL_CHOICES") or "").split(",") if m.strip()]
+    raw = store.value("AGENT_MODEL_CHOICES") or ""
+    # A Settings-page save stores the list itself; .env and the code default are CSV text.
+    # (str() of a list gave "['gemini-4-argon'" and similar broken ids.)
+    items = raw if isinstance(raw, (list, tuple)) else str(raw).split(",")
+    choices = [str(m).strip() for m in items if str(m).strip()]
     cards = catalog.index(data)
 
     def label(mid: str) -> str:

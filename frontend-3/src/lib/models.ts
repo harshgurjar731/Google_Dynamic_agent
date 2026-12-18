@@ -4,18 +4,21 @@ import { useQuery } from "@tanstack/react-query";
 import { QK } from "@/api/queryKeys";
 import { settingsApi, type ModelChoice, type PublicCatalogModel } from "@/api/settings";
 
-/** Used only before `/api/settings/public` loads (the backend's medium tier default). */
-export const FALLBACK_DEFAULT = "gemini-3.8-flash";
+/** Used only before `/api/settings/public` loads (the backend's DEFAULT_AGENT_MODEL default). */
+export const FALLBACK_DEFAULT = "gemini-4-argon";
 
-/** Fallback list only (the backend's tier defaults); the real list is the server's `models.choices`. */
+/** Fallback list only (the backend's AGENT_MODEL_CHOICES default); the real list is the server's `models.choices`. */
 export const CHAT_MODELS: ModelChoice[] = [
   { value: "gemini-4-argon", label: "Gemini 4 Argon" },
   { value: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
   { value: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite" },
+  { value: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
+  { value: "gemini-4-neon", label: "Gemini 4 Neon" },
+  { value: "gemini-3.7-flash", label: "Gemini 3.7 Flash" },
 ];
 
 /** Used only before `/api/settings/public` loads (the backend's MODERATION_MODEL default). */
-export const FALLBACK_MODERATION_MODEL = "gemini-3.5-flash-lite";
+export const FALLBACK_MODERATION_MODEL = "gemini-4-argon";
 
 export interface ModelConfig {
   choices: ModelChoice[];

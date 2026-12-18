@@ -150,7 +150,7 @@ def test_request_config(genai, no_hedge):
     assert data == {"a": 1} and model == PRIMARY
     cfg = fake.calls[0]["config"]
     assert cfg.response_mime_type == "application/json"
-    assert cfg.http_options.timeout == 240_000
+    assert cfg.http_options.timeout == 1_800_000  # the codegen route default (30 min)
     assert cfg.system_instruction == "You write code."
     assert cfg.thinking_config.thinking_level.value == "HIGH" and cfg.thinking_config.thinking_budget is None
     assert cfg.thinking_config.include_thoughts is False

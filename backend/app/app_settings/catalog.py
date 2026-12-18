@@ -204,14 +204,21 @@ def model_status(model: Optional[str], capability: Optional[str] = None, data: O
 
 def suggest(capability: Optional[str], default: Any = None, data: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """The model to switch a setting to: its own default when that still answers and fits,
-    else the first catalog model that fits (the catalog is best-first), preferring models
-    with no retirement date over ones that retire later. Previews are never suggested."""
+    else the first catalog model that fits (the catalog is best-first), passing over models
+    that retire within a year. Previews are never suggested. Undescribed models (order past
+    the table) come last, so a tested model wins over one Vertex merely reports."""
     data = data or load()
     if default and str(default).lower() != "none" and model_status(str(default), capability, data)["status"] in ("ok", "deprecated"):
         return str(default)
+    soon = datetime.now(timezone.utc) + timedelta(days=365)
+
+    def retires_soon(card: Dict[str, Any]) -> bool:
+        dep = _parse_date(card.get("deprecation"))
+        return dep is not None and dep <= soon
+
     fitting = [c for c in data.get("models") or []
                if supports(c, capability) and not is_retired(c) and "preview" not in str(c.get("id") or "")]
-    fitting.sort(key=lambda c: (bool(c.get("deprecation")), c.get("order", 999), c.get("id") or ""))
+    fitting.sort(key=lambda c: (retires_soon(c), c.get("order", 999), c.get("id") or ""))
     return fitting[0].get("id") if fitting else None
 
 

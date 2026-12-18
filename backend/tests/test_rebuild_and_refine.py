@@ -303,11 +303,14 @@ def test_a_not_enabled_effort_is_dropped_not_sent_to_the_fallback():
 
 
 def test_design_routes_reason_on_the_measured_fast_model_and_picking_routes_do_not():
+    # spec_revision runs on Gemini 4 Neon since the 2026-12-17 defaults (the deployed Settings).
     for role in ("spec_author", "spec_revision", "input_schema", "workflow_revision", "capability_gap"):
         route = llm_routes.route_for(role)
-        assert route.model == llm_routes.PRIMARY and route.reasoning_effort == "high", role
+        want = llm_routes.NEON if role == "spec_revision" else llm_routes.PRIMARY
+        assert route.model == want and route.reasoning_effort == "high", role
         assert route.fallback_model == llm_routes.FALLBACK
-    for role in ("need_normalise", "policy_gate", "reuse_resolution", "prerequisite_analysis"):
+    assert llm_routes.route_for("policy_gate").reasoning_effort == "high"
+    for role in ("need_normalise", "reuse_resolution", "prerequisite_analysis"):
         assert llm_routes.route_for(role).reasoning_effort is None, role
     with pytest.raises(KeyError):
         llm_routes.route_for("nope")

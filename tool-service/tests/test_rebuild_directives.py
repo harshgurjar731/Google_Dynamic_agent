@@ -114,7 +114,23 @@ def test_code_jobs_reason_on_the_fast_model_with_a_different_fallback():
         route = routes.route_for(role)
         assert route.model == routes.PRIMARY and route.reasoning_effort == "high", role
         assert route.fallback_model and route.fallback_model != route.model, role
-    assert routes.route_for("runtime_fallback").model == routes.LIGHT
+    fallback = routes.route_for("runtime_fallback")
+    assert fallback.model == routes.PRIMARY and fallback.fallback_model == routes.FALLBACK
+
+
+def test_the_deployed_settings_are_the_tool_service_defaults(monkeypatch):
+    """The deployed instance's Settings page (2026-12-17) are the code defaults."""
+    from app.config import Settings
+
+    assert routes.PRIMARY == "gemini-4-neon" and routes.FALLBACK == "gemini-4-argon"
+    assert all(r.timeout_ms == 1_800_000 for r in routes._ROUTES.values())
+    keys = {"TOOL_MODEL_HEDGE_SECONDS": 600, "SYNTHESIS_WALL_CLOCK_SECONDS": 7200, "SYNTHESIS_WORKERS": 7,
+            "AUTO_APPROVE_DYNAMIC_TOOLS": True, "SANDBOX_TIMEOUT_SECONDS": 153, "SANDBOX_MEMORY_MB": 3202}
+    for key in keys:
+        monkeypatch.delenv(key, raising=False)
+    s = Settings(_env_file=None)
+    for key, value in keys.items():
+        assert getattr(s, key) == value, key
 
 
 def test_the_strict_policy_accepts_thousands_separators_and_currency_signs():

@@ -25,10 +25,10 @@ class Settings(BaseSettings):
 
     # Synthesis
     TOOL_MODEL_MAX_ATTEMPTS: int = 3
-    TOOL_MODEL_HEDGE_SECONDS: int = 45
+    TOOL_MODEL_HEDGE_SECONDS: int = 600
     TOOL_SYNTHESIS_MAX_ATTEMPTS: int = 4
-    SYNTHESIS_WALL_CLOCK_SECONDS: int = 900
-    SYNTHESIS_WORKERS: int = 3
+    SYNTHESIS_WALL_CLOCK_SECONDS: int = 7200
+    SYNTHESIS_WORKERS: int = 7
     SYNTHESIZE_WAIT_SECONDS: int = 150
 
     # Activity checks
@@ -37,15 +37,15 @@ class Settings(BaseSettings):
     ORACLE_AUTOCORRECT: bool = True
 
     # Safety
-    AUTO_APPROVE_DYNAMIC_TOOLS: bool = False
+    AUTO_APPROVE_DYNAMIC_TOOLS: bool = True
 
     # Runtime
     TOOL_RUNTIME_FALLBACK: bool = False
     SECRETS_ALLOWLIST: str = ""
 
     # Sandbox
-    SANDBOX_TIMEOUT_SECONDS: int = 20
-    SANDBOX_MEMORY_MB: int = 512
+    SANDBOX_TIMEOUT_SECONDS: int = 153
+    SANDBOX_MEMORY_MB: int = 3202
     SANDBOX_USER: str = "sandboxuser"
     DYNAMIC_TOOLS_DIR: str = "dynamic_tools"
 

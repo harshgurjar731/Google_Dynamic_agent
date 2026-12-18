@@ -171,7 +171,8 @@ def test_the_nav_layout_is_a_public_ui_setting(_clean_store):
 
 def test_ui_settings_have_defaults_and_validate(_clean_store):
     store, _ = _clean_store
-    assert store.value("UI_COLOR_MODE") == "dark" and store.value("UI_NAV_LAYOUT") == ""
+    assert store.value("UI_COLOR_MODE") == "light" and store.value("UI_NAV_LAYOUT") == ""
+    assert store.value("UI_ACCENT") == "indigo"
     assert store.value("UI_API_TIMEOUT_SECONDS") == 120
     with pytest.raises(ValueError, match="must be one of"):
         store.update({"UI_COLOR_MODE": "purple"})

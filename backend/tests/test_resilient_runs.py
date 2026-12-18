@@ -199,7 +199,8 @@ def test_the_default_agent_model_is_the_measured_fast_one():
     from app import config
 
     fields = Settings.model_fields
-    assert fields["DEFAULT_AGENT_MODEL"].default == config.MODEL_MEDIUM
+    # The deployed instance's Settings (2026-12-17): agents default to Gemini 4 Argon.
+    assert fields["DEFAULT_AGENT_MODEL"].default == "gemini-4-argon" == config.MODEL_LARGE
     assert fields["AGENT_HEDGE_SECONDS"].default == 40 and fields["AGENT_CALL_TIMEOUT_SECONDS"].default == 180
     assert fields["AGENT_MODEL_HEALTH_CHECK"].default is True
 

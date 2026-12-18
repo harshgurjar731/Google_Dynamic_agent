@@ -11,8 +11,8 @@ import { settingsApi } from "@/api/settings";
 import { UI_CACHE_KEY, type Theme } from "@/lib/theme";
 
 export const UI_DEFAULTS = {
-  UI_ACCENT: "ember",
-  UI_COLOR_MODE: "dark",
+  UI_ACCENT: "indigo",
+  UI_COLOR_MODE: "light",
   UI_SURFACE_TONE: "neutral",
   UI_RADIUS: "default",
   UI_FONT_BODY: "rubik",
@@ -25,7 +25,7 @@ export const UI_DEFAULTS = {
   UI_SIDEBAR_COLLAPSED: true,
   UI_NAV_LAYOUT: "",
   UI_TOAST_POSITION: "top-right",
-  UI_API_TIMEOUT_SECONDS: 420,
+  UI_API_TIMEOUT_SECONDS: 120,
   UI_HEALTH_POLL_SECONDS: 30,
   UI_HEALTH_PAGE_POLL_SECONDS: 15,
 };

@@ -10,9 +10,11 @@ at high effort took 16 s with the same correct result; six small activities took
 high effort, with the large model as a different-model fallback.
 
 Build-time choice (08_google_cloud/07_configuration.md): the Gemini 2.5 family is
-retired, so PRIMARY / FALLBACK / LIGHT are gemini-3.8-flash / gemini-4-argon /
-gemini-3.5-flash-lite. NOT yet re-measured on these models: run ``app/llm/speed.py``
-benchmarks on the VM and record the results here before fixing the routes.
+retired, so PRIMARY / FALLBACK / LIGHT were gemini-3.8-flash / gemini-4-argon /
+gemini-3.5-flash-lite. Since 2026-12-17 the defaults are the deployed instance's
+Settings: every code job and the runtime fallback run on gemini-4-neon with
+gemini-4-argon as the fallback, and each call may take up to 30 minutes. NOT yet
+re-measured on these models: run ``app/llm/speed.py`` benchmarks on the VM.
 
 Dated model ids are pinned (never ``-latest``) so a model change is deliberate; the
 ``evals/`` set exists to catch a silent one. The client drops a rejected effort and
@@ -27,7 +29,7 @@ from typing import Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-PRIMARY = "gemini-3.8-flash"
+PRIMARY = "gemini-4-neon"
 FALLBACK = "gemini-4-argon"
 LIGHT = "gemini-3.5-flash-lite"
 
@@ -43,13 +45,15 @@ class ModelRoute:
     fallback_model: Optional[str] = None
 
 
+LONG_MS = 1_800_000  # 30 minutes, the Settings page maximum
+
 _ROUTES: Dict[str, ModelRoute] = {
-    "codegen": ModelRoute("codegen", PRIMARY, "high", timeout_ms=240_000, fallback_model=FALLBACK),            # G4
-    "repair": ModelRoute("repair", PRIMARY, "high", timeout_ms=240_000, fallback_model=FALLBACK),              # G6
-    "codegen_fresh": ModelRoute("codegen_fresh", PRIMARY, "high", timeout_ms=240_000, fallback_model=FALLBACK),  # G6 fresh restart
-    "testplan": ModelRoute("testplan", PRIMARY, "high", timeout_ms=120_000, fallback_model=FALLBACK),          # G3
-    "arbiter": ModelRoute("arbiter", PRIMARY, "high", timeout_ms=180_000, fallback_model=FALLBACK),            # G7
-    "runtime_fallback": ModelRoute("runtime_fallback", LIGHT, "none", temperature=0.2, timeout_ms=60_000, fallback_model=None),
+    "codegen": ModelRoute("codegen", PRIMARY, "high", timeout_ms=LONG_MS, fallback_model=FALLBACK),            # G4
+    "repair": ModelRoute("repair", PRIMARY, "high", timeout_ms=LONG_MS, fallback_model=FALLBACK),              # G6
+    "codegen_fresh": ModelRoute("codegen_fresh", PRIMARY, "high", timeout_ms=LONG_MS, fallback_model=FALLBACK),  # G6 fresh restart
+    "testplan": ModelRoute("testplan", PRIMARY, "high", timeout_ms=LONG_MS, fallback_model=FALLBACK),          # G3
+    "arbiter": ModelRoute("arbiter", PRIMARY, "high", timeout_ms=LONG_MS, fallback_model=FALLBACK),            # G7
+    "runtime_fallback": ModelRoute("runtime_fallback", PRIMARY, "none", temperature=0.2, timeout_ms=LONG_MS, fallback_model=FALLBACK),
 }
 
 CODE_ROLES = frozenset({"codegen", "repair", "codegen_fresh", "testplan", "arbiter"})

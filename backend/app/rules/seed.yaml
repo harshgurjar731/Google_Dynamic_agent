@@ -34,10 +34,14 @@ rules:
     enforcement: block
     always_on: true
     params:
+      # The default AGENT_MODEL_CHOICES (config.py): every model an agent may be offered.
       models:
         - gemini-4-argon
         - gemini-3.8-flash
         - gemini-3.5-flash-lite
+        - gemini-4-hydrogen
+        - gemini-4-neon
+        - gemini-3.7-flash
 
   - id: agent.instruction_quality
     type: instruction_quality

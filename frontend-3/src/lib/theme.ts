@@ -51,7 +51,12 @@ function compute(defaultMode: ThemeMode, chosen: ThemeMode | null): ThemeState {
   return { defaultMode, chosen, mode, theme: resolve(mode) };
 }
 
-const SERVER_STATE: ThemeState = { defaultMode: "dark", chosen: null, mode: "dark", theme: "dark" };
+const SERVER_STATE: ThemeState = {
+  defaultMode: "light",
+  chosen: null,
+  mode: "light",
+  theme: "light",
+};
 let state: ThemeState = SERVER_STATE;
 let initialised = false;
 const listeners = new Set<() => void>();
@@ -79,7 +84,7 @@ function emit(next: ThemeState): void {
 function init(): void {
   if (initialised || typeof window === "undefined") return;
   initialised = true;
-  let cachedDefault: ThemeMode = "dark";
+  let cachedDefault: ThemeMode = "light";
   try {
     const raw = window.localStorage.getItem(UI_CACHE_KEY);
     const cached = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
@@ -141,9 +146,9 @@ export function nextMode(mode: ThemeMode): ThemeMode {
   return mode === "light" ? "dark" : mode === "dark" ? "system" : "light";
 }
 
-/** Inline `<head>` script: applies the stored choice, else the cached UI_COLOR_MODE, else dark. Dependency-free. */
+/** Inline `<head>` script: applies the stored choice, else the cached UI_COLOR_MODE, else light (the UI_COLOR_MODE default). Dependency-free. */
 export const THEME_BOOT_SCRIPT = `(function(){try{var m=null;try{m=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
 )});}catch(e){}if(m!=="light"&&m!=="dark"&&m!=="system"){m=null;try{var c=JSON.parse(localStorage.getItem(${JSON.stringify(
   UI_CACHE_KEY,
-)})||"null");if(c&&(c.UI_COLOR_MODE==="light"||c.UI_COLOR_MODE==="dark"||c.UI_COLOR_MODE==="system"))m=c.UI_COLOR_MODE;}catch(e){}}if(!m)m="dark";var t=m==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):m;var r=document.documentElement;r.setAttribute("data-theme",t);if(t==="dark")r.classList.add("dark");else r.classList.remove("dark");r.style.colorScheme=t;}catch(e){}})();`;
+)})||"null");if(c&&(c.UI_COLOR_MODE==="light"||c.UI_COLOR_MODE==="dark"||c.UI_COLOR_MODE==="system"))m=c.UI_COLOR_MODE;}catch(e){}}if(!m)m="light";var t=m==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):m;var r=document.documentElement;r.setAttribute("data-theme",t);if(t==="dark")r.classList.add("dark");else r.classList.remove("dark");r.style.colorScheme=t;}catch(e){}})();`;

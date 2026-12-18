@@ -9,6 +9,9 @@
 # embedding model (see models_catalog._offerable); add it here to give it a description.
 #
 # kind:      chat | image | embedding   (what a setting may use it for)
+# tier:      the agent tier this model runs by default (AGENT_MODEL_LARGE / MEDIUM / SMALL in
+#            config.py): large Gemini 4 Neon, medium Gemini 4 Argon, small Gemini 3.8 Flash.
+#            `aliases` are separate: they resolve the tier *labels* in MODEL_ALIASES.
 # thinking:  budget -> ThinkingConfig.thinking_budget (Gemini 2.5)
 #            level  -> ThinkingConfig.thinking_level  (Gemini 3.x / 4; never sent with a budget)
 #            none   -> no thinking config at all
@@ -42,11 +45,11 @@ models:
   gemini-4-argon:
     label: Gemini 4 Argon
     kind: chat
-    tier: large
+    tier: medium
     description: >-
       Google's frontier model, built to solve the hardest problems with depth and precision
       across real-world software engineering and knowledge work.
-    best_for: Planning, judgement, code and anything that reasons over many facts (the large tier).
+    best_for: Agents by default, chat, guardrails and judgement over many facts (the medium tier).
     context: 1048576
     max_output: 65536
     vision: true
@@ -65,10 +68,11 @@ models:
   gemini-4-neon:
     label: Gemini 4 Neon
     kind: chat
+    tier: large
     description: >-
       Frontier-level intelligence with fast end-to-end task completion across complex software
       engineering, analytical and science workflows.
-    best_for: Frontier quality with faster turnaround than Argon.
+    best_for: Planning, request and policy checks, code generation and extraction (the large tier).
     context: 1048576
     max_output: 65536
     vision: true
@@ -108,11 +112,11 @@ models:
   gemini-3.8-flash:
     label: Gemini 3.8 Flash
     kind: chat
-    tier: medium
+    tier: small
     description: >-
       Google's most intelligent Flash model, engineered for long-horizon software engineering,
       autonomous agents and complex enterprise workflows.
-    best_for: The everyday default for agents, planning steps and chat (the medium tier).
+    best_for: Fast everyday agents, reflection and routine planning steps (the small tier).
     context: 1048576
     max_output: 65536
     vision: true
@@ -195,10 +199,9 @@ models:
   gemini-3.5-flash-lite:
     label: Gemini 3.5 Flash-Lite
     kind: chat
-    tier: small
     description: >-
       Google's fastest, most cost-effective 3.5 model for high-throughput execution.
-    best_for: Classification, moderation, extraction and short fixed outputs (the small tier).
+    best_for: Classification, extraction and short fixed outputs at the lowest cost.
     context: 1048576
     max_output: 65536
     vision: true
@@ -302,6 +305,40 @@ models:
     replacement: null
     aliases: []
 
+  gemini-nano-banana-3:
+    label: Gemini Nano Banana 3
+    kind: image
+    description: >-
+      Gemini image generation and editing model that the Vertex AI list reports for this
+      project (not yet in the SDK's model list, so no Google description).
+    best_for: Image generation once tested; Gemini 3.1 Flash Image is the tested default.
+    vision: true
+    image_generation: true
+    function_calling: false
+    json_schema: false
+    reasoning: false
+    thinking: none
+    deprecation: null
+    replacement: null
+    aliases: []
+
+  gemini-2.5-flash-image:
+    label: Gemini 2.5 Flash Image
+    kind: image
+    description: >-
+      Older Gemini image generation model the Vertex AI list still reports; superseded by
+      Gemini 3.1 Flash Image.
+    best_for: Existing setups only.
+    vision: true
+    image_generation: true
+    function_calling: false
+    json_schema: false
+    reasoning: false
+    thinking: none
+    deprecation: null
+    replacement: null
+    aliases: []
+
   # ------------------------------------------------------------------ embeddings
   gemini-embedding-001:
     label: Gemini Embedding 001
@@ -315,6 +352,20 @@ models:
     dimensions: [128, 256, 512, 768, 1024, 1536, 3072]
     thinking: none
     deprecation: "2028-05-20"
+    replacement: null
+    aliases: []
+
+  gemini-embedding-2:
+    label: Gemini Embedding 2
+    kind: embedding
+    description: >-
+      Newer Gemini embedding model that the Vertex AI list reports for this project (not yet
+      in the SDK's model list, so no Google description). Its vectors are not comparable with
+      gemini-embedding-001's: switching needs a re-embed.
+    best_for: New knowledge indexes after a re-embed (scripts/reembed_all.py).
+    embedding: true
+    thinking: none
+    deprecation: null
     replacement: null
     aliases: []
 

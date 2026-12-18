@@ -323,9 +323,9 @@ DEFS: List[SettingDef] = [
     _d("INDUSTRY_MAX_EXCERPTS", "industry_sources", "Excerpts read", "Most excerpts read from one source.", "int", minimum=1, maximum=500, used_in=["backend/app/knowledge/industry_sources.py"]),
     _m("INDUSTRY_DISTILL_MODEL", "Extraction model", "Distils industry sources into knowledge items.", ["backend/app/knowledge/industry_sources.py"], section="industry_sources", capability="chat"),
     # ------------------------------------------------------------------ ui design
-    _d("UI_ACCENT", "ui_design", "Accent colour", "Accent colour of the interface.", "enum", default="ember",
+    _d("UI_ACCENT", "ui_design", "Accent colour", "Accent colour of the interface.", "enum", default="indigo",
        options=["ember", "indigo", "violet", "blue", "cyan", "emerald", "amber", "rose"], used_in=["frontend/src/components/layout/AppConfigApplier.tsx"]),
-    _d("UI_COLOR_MODE", "ui_design", "Colour mode", "Dark, light or follow the system.", "enum", default="dark", options=["dark", "light", "system"],
+    _d("UI_COLOR_MODE", "ui_design", "Colour mode", "Dark, light or follow the system.", "enum", default="light", options=["dark", "light", "system"],
        used_in=["frontend/src/components/layout/AppConfigApplier.tsx"]),
     _d("UI_SURFACE_TONE", "ui_design", "Surface tone", "Tint of backgrounds and panels.", "enum", default="neutral", options=["neutral", "warm", "cool", "midnight"],
        used_in=["frontend/src/components/layout/AppConfigApplier.tsx"]),

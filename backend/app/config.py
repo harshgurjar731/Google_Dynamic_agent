@@ -7,6 +7,12 @@ family was retired on Vertex AI on 2026-10-20, so the tiers map to
 ``gemini-4-argon`` (large), ``gemini-3.8-flash`` (medium) and
 ``gemini-3.5-flash-lite`` (small). Re-measure speed and correctness on the live
 models (``core/model_speed.py``) before treating these as final.
+
+Those three ids are also the tier *labels* the agent designer writes
+(``resolve_agent_model`` maps them to ``AGENT_MODEL_LARGE/MEDIUM/SMALL``), so they stay
+fixed. The setting defaults below are the values the deployed instance runs with
+(its Settings page, 2026-12-17): the tiers run on Gemini 4 Neon / 4 Argon / 3.8 Flash,
+and planning, extraction and guardrails on the Gemini 4 models.
 """
 from __future__ import annotations
 
@@ -75,7 +81,7 @@ class Settings(BaseSettings):
     TRANSCRIBE_BACKEND: str = "speech"
 
     # Safety
-    MODERATION_MODEL: str = MODEL_SMALL
+    MODERATION_MODEL: str = "gemini-4-argon"
     MODERATION_DEFAULT_THRESHOLD: float = 0.5
     MODEL_ARMOR_TEMPLATE: str = ""
 
@@ -83,7 +89,7 @@ class Settings(BaseSettings):
     IMAGE_MODEL: str = "gemini-3.1-flash-image"
     MODEL_ALIASES: dict[str, str] = dict(_DEFAULT_MODEL_ALIASES)
     THINKING_BUDGETS: dict[str, int] = {"none": 0, "low": 1024, "medium": 8192, "high": 24576}
-    LLM_DEFAULT_TIMEOUT_MS: int = 120000
+    LLM_DEFAULT_TIMEOUT_MS: int = 1800000
     AGENT_SERVER_TOOL_ROUNDS: int = 6
     CODE_ROUTE_BLOCKED_MODELS: str = ""
 
@@ -107,21 +113,23 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------
     # Models and agents
     # ------------------------------------------------------------------
-    ORCHESTRATOR_MODEL: str = MODEL_MEDIUM
+    ORCHESTRATOR_MODEL: str = "gemini-4-neon"
     ORCHESTRATOR_REASONING_EFFORT: str = "high"  # high | medium | low | none | omit
     ORCHESTRATOR_FALLBACK_MODEL: str = MODEL_LARGE
-    CODING_MODEL: str = ""  # retired; kept so an old .env still loads
-    DEFAULT_AGENT_MODEL: str = MODEL_MEDIUM
-    AGENT_FALLBACK_MODEL: str = MODEL_MEDIUM
+    CODING_MODEL: str = "gemini-4-neon"  # informational; never used for tool or activity code
+    DEFAULT_AGENT_MODEL: str = "gemini-4-argon"
+    AGENT_FALLBACK_MODEL: str = "gemini-4-neon"
     AGENT_HEDGE_SECONDS: int = 40
     AGENT_CALL_TIMEOUT_SECONDS: int = 180
     AGENT_MODEL_HEALTH_CHECK: bool = True
-    AGENT_MODEL_REASONING: str = MODEL_LARGE
+    AGENT_MODEL_REASONING: str = "gemini-4-neon"
     CHAT_DEFAULT_MODEL: str = MODEL_LARGE
-    AGENT_MODEL_LARGE: str = MODEL_LARGE
-    AGENT_MODEL_MEDIUM: str = MODEL_MEDIUM
-    AGENT_MODEL_SMALL: str = MODEL_SMALL
-    AGENT_MODEL_CHOICES: str = f"{MODEL_LARGE},{MODEL_MEDIUM},{MODEL_SMALL}"
+    AGENT_MODEL_LARGE: str = "gemini-4-neon"
+    AGENT_MODEL_MEDIUM: str = "gemini-4-argon"
+    AGENT_MODEL_SMALL: str = "gemini-3.8-flash"
+    AGENT_MODEL_CHOICES: str = (
+        "gemini-4-argon,gemini-3.8-flash,gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-4-neon,gemini-3.7-flash"
+    )
 
     # Model catalog
     MODEL_CATALOG_REFRESH_HOURS: float = 24.0
@@ -130,7 +138,7 @@ class Settings(BaseSettings):
     # Tools
     AUTO_APPROVE_DYNAMIC_TOOLS: bool = True
     TOOL_SERVICE_URL: str = "http://localhost:9000"
-    TOOL_SERVICE_WAIT_SECONDS: float = 90.0
+    TOOL_SERVICE_WAIT_SECONDS: float = 242.3
 
     # Database
     DATABASE_URL: str = f"sqlite:///{os.path.join(_BACKEND_DIR, 'sql_app.db')}"
@@ -209,7 +217,7 @@ class Settings(BaseSettings):
     INDUSTRY_IN_CODEGEN: bool = True
     INDUSTRY_CODE_ITEMS: int = 6
     INDUSTRY_AUTO_APPROVE: bool = False
-    INDUSTRY_SOURCE_MAX_MB: int = 25
+    INDUSTRY_SOURCE_MAX_MB: int = 500
     INDUSTRY_MAX_EXCERPTS: int = 40
     INDUSTRY_DISTILL_MODEL: str = MODEL_LARGE
 
@@ -240,8 +248,8 @@ class Settings(BaseSettings):
     PREREQ_UNATTENDED_POLICY: str = "proceed"
 
     # Workflow limits
-    WORKFLOW_MAX_STEPS: int = 20
-    WORKFLOW_STEP_TIMEOUT: int = 60
+    WORKFLOW_MAX_STEPS: int = 71
+    WORKFLOW_STEP_TIMEOUT: int = 592
 
     # Worker
     DEPLOYMENT_NAME: str = "dynamic-workflows-worker"
@@ -255,7 +263,7 @@ class Settings(BaseSettings):
     NEO4J_DATABASE: str = "neo4j"
 
     # Graph RAG
-    RAG_EXTRACTION_MODEL: str = MODEL_LARGE
+    RAG_EXTRACTION_MODEL: str = "gemini-4-neon"
     RAG_CHUNK_CHARS: int = 6000
     RAG_CHUNK_OVERLAP: int = 400
     RAG_MAX_CHUNKS_PER_DOC: int = 40
